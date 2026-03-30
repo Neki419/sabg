@@ -44,7 +44,7 @@ def compute_csi_bsi_bgav(image: np.ndarray, preds: List[Dict]) -> List[Dict]:
             continue
 
         cell_rgb_sum = np.sum(cell_pixels, axis=1)
-        cell_gb_sum = cell_pixels[:, 1] + cell_pixels[:, 0]
+        cell_gb_sum = cell_pixels[:, 0] + cell_pixels[:, 1]
         csi = np.sum(safe_ratio(cell_gb_sum, cell_rgb_sum)) / len(cell_pixels)
 
         # --- фон ---
@@ -62,7 +62,7 @@ def compute_csi_bsi_bgav(image: np.ndarray, preds: List[Dict]) -> List[Dict]:
             continue
 
         bg_rgb_sum = np.sum(bg_pixels, axis=1)
-        bg_gb_sum = bg_pixels[:, 1] + bg_pixels[:, 0]
+        bg_gb_sum = bg_pixels[:, 0] + bg_pixels[:, 1]
         bsi = np.sum(safe_ratio(bg_gb_sum, bg_rgb_sum)) / len(bg_pixels)
 
         bgav = math.log(csi / bsi) if bsi > 0 else None

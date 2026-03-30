@@ -1,0 +1,9 @@
+gradio
+torch
+torchvision
+opencv-python
+pandas
+pyyaml
+platformdirs
+huggingface_hub
+tqdm

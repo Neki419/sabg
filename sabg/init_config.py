@@ -14,7 +14,8 @@ DEFAULT_CONFIG = {
         "min_conf": 0.7,
         "min_area": 200,
         "remove_ripped": True,
-        "pixel_thr": 0.5
+        "pixel_thr": 0.5,
+        "errosion_diam": 3
     },
     "background": {
         "initial_ring_radius": 40,

@@ -1,11 +1,11 @@
 [project]
 name = "sabg-analysis"
-version = "0.1.5"
+version = "0.1.6"
 description = "Tool for quantitative digital in situ senescence-associated β-galactosidase assay analysis of fibroblasts"
 readme = "README.md"
 authors = [{ name = "Nikita", email = "nikita.sedlyar@yandex.ru" }]
-license = { text = "For academic/non-commercial use only. Owned by HSE." }
-requires-python = ">=3.12"
+license = { text = "For academic/non-commercial use only." }
+requires-python = ">=3.9"
 
 dependencies = [
     "huggingface-hub==0.32.3",
@@ -21,8 +21,8 @@ dependencies = [
 ]
 
 [project.scripts]
-init_config = "sabg.init_config:main"
-run_pipeline = "sabg.run_pipeline:main"
+new_config = "sabg.init_config:main"
+run = "sabg.main:main"
 
 [build-system]
 requires = ["setuptools>=61.0"]
