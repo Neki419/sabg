@@ -1,6 +1,172 @@
+# =========================
+
+# Python basics
+
+# =========================
+
+**pycache**/
+*.py[cod]
+*$py.class
+
+# =========================
+
+# Virtual environments
+
+# =========================
+
 venv/
+.env/
+.venv/
+env/
+ENV/
+env.bak/
+venv.bak/
+
+# =========================
+
+# Build / packaging
+
+# =========================
+
+build/
+dist/
+*.egg-info/
+*.egg
+*.whl
+pip-wheel-metadata/
+share/python-wheels/
+*.spec
+
+# PyInstaller / Nuitka
+
+*.manifest
+*.exe
+*.dll
+*.so
+*.dylib
+
+# =========================
+
+# Logs
+
+# =========================
+
+*.log
+logs/
+*.out
+*.err
+
+# =========================
+
+# Jupyter / notebooks
+
+# =========================
+
+.ipynb_checkpoints/
+
+# =========================
+
+# IDE / editors
+
+# =========================
+
+.vscode/
+.idea/
+*.iml
+
+# =========================
+
+# OS files
+
+# =========================
+
+.DS_Store
+Thumbs.db
+
+# =========================
+
+# Testing / coverage
+
+# =========================
+
+.coverage
+.coverage.*
+.cache/
+nosetests.xml
+coverage.xml
+*.cover
+*.py,cover
+htmlcov/
+.pytest_cache/
+
+# =========================
+
+# Type checkers
+
+# =========================
+
+.mypy_cache/
+.pyre/
+.pytype/
+
+# =========================
+
+# ML / Data / Outputs
+
+# =========================
+
 weights/
+models/
+checkpoints/
+*.pt
+*.pth
+*.ckpt
+*.onnx
+
+# HuggingFace cache
+
+.cache/huggingface/
+.huggingface/
+
+# Outputs
+
 output/
+outputs/
+results/
+predictions/
+
+# Data files (если не нужны в репе)
+
+data/
+datasets/
+*.csv
+*.tsv
+*.parquet
+
+# =========================
+
+# Your specific files
+
+# =========================
+
 annotations.json
 metrics.xlsx
-*.egg-info/
+
+# =========================
+
+# Temporary / misc
+
+# =========================
+
+tmp/
+temp/
+*.tmp
+
+# =========================
+
+# Gradio
+
+# =========================
+
+gradio_cached_examples/
+gradio/
