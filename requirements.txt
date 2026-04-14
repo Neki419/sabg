@@ -7,3 +7,5 @@ pyyaml
 platformdirs
 huggingface_hub
 tqdm
+scipy
+numpy
