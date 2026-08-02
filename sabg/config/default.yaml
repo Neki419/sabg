@@ -1,0 +1,75 @@
+runtime:
+  device: cuda
+
+model:
+  weights:
+    repository_id: Neki419/sabg
+    filename: maskrcnn_weights.pth
+
+  architecture:
+    num_classes: 2
+
+    anchor_sizes:
+      - [32]
+      - [64]
+      - [128]
+      - [256]
+      - [512]
+
+    anchor_aspect_ratios:
+      - 0.25
+      - 0.5
+      - 1.0
+      - 2.0
+      - 4.0
+
+    mask_hidden_channels:
+      - 256
+      - 256
+      - 256
+      - 256
+
+    mask_dilation: 1
+
+postprocessing:
+  minimum_confidence: 0.7
+  mask_probability_threshold: 0.5
+  erosion_radius_px: 3
+  minimum_area_px: 200
+  remove_disconnected_masks: true
+  component_connectivity: 2
+  remove_border_touching_masks: false
+
+background:
+  inner_radius_px: 10
+  outer_radius_px: 40
+  cell_exclusion_buffer_px: 2
+  minimum_pixel_count: 200
+  minimum_coverage_ratio: 0.25
+
+analysis:
+  pixel_score:
+    hue_min_deg: 100.0
+    hue_max_deg: 240.0
+    hue_transition_margin_deg: 25.0
+
+    saturation_minimum: 0.15
+    saturation_full_score: 0.60
+
+    value_minimum: 0.08
+    value_full_score: 0.70
+
+  dominance:
+    positive_pixel_threshold: 0.25
+    normalization_epsilon: 1.0e-6
+
+image_loading:
+  recursive: false
+
+  allowed_extensions:
+    - .png
+    - .jpg
+    - .jpeg
+    - .tif
+    - .tiff
+    - .bmp

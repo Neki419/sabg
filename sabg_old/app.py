@@ -9,9 +9,9 @@ import torch
 import gradio as gr
 import cv2
 
-from sabg.modules.model import Model
-from sabg.modules.pipeline import run_pipeline, run_single_image_preview
-from sabg.modules.io import load_image
+from sabg_old.modules.model import Model
+from sabg_old.modules.pipeline import run_pipeline, run_single_image_preview
+from sabg_old.modules.io import load_image
 
 import sys
 import shutil
@@ -35,6 +35,8 @@ APP_ROOT = get_app_root()
 
 DEFAULT_CONFIG_PATH = APP_ROOT / "config.yaml"      # дефолтный (внутри приложения)
 USER_CONFIG_PATH = Path.home() / "sabg" / "config.yaml"
+
+IMG_EXT = {".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"}
 
 # ───────────────────────── helpers ─────────────────────────
 
@@ -114,7 +116,7 @@ def save_yaml_config(config_path: str, cfg: dict) -> str:
 def select_file_from_table(table_data, evt: gr.SelectData):
     import cv2
     from pathlib import Path
-    from sabg.modules.io import load_image
+    from sabg_old.modules.io import load_image
 
     if table_data is None:
         return None, "", "No file selected"

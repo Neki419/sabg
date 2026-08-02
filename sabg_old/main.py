@@ -1,7 +1,7 @@
 import argparse
 import yaml
 from pathlib import Path
-from sabg.modules.pipeline import run_pipeline
+from sabg_old.modules.pipeline import run_pipeline
 
 
 def main():

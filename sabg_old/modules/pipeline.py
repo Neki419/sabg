@@ -7,11 +7,11 @@ import tqdm
 import pandas as pd
 import cv2
 
-from sabg.modules.model import Model
-from sabg.modules.mask_utils import filter_masks, assign_ids
-from sabg.modules.background import find_background
-from sabg.modules.metrics import compute_csi_bsi_bgav
-from sabg.modules.io import (
+from sabg_old.modules.model import Model
+from sabg_old.modules.mask_utils import filter_masks, assign_ids
+from sabg_old.modules.background import find_background
+from sabg_old.modules.metrics import compute_csi_bsi_bgav
+from sabg_old.modules.io import (
     load_image,
     save_overlay,
     save_binary_masks,

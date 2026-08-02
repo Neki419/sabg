@@ -49,7 +49,7 @@ class Model:
         Run inference on a single image.
         Returns a dict with masks, scores, boxes, labels, etc.
         """
-        from sabg.modules.io import to_tensor  # avoid circular import
+        from sabg_old.modules.io import to_tensor  # avoid circular import
         tensor = to_tensor(image_bgr)
 
         tensor = tensor.to(self.device)
