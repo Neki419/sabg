@@ -1,12 +1,24 @@
 from __future__ import annotations
 
-from sabg.analysis import CellColorAnalyzer, PixelScoreCalculator, PixelScoreMap
-from sabg.background import LocalBackgroundBuilder, LocalBackgroundResult
+from sabg.analysis import (
+    CellColorAnalyzer,
+    PixelScoreCalculator,
+    PixelScoreMap,
+)
+from sabg.background import (
+    LocalBackgroundBuilder,
+    LocalBackgroundResult,
+)
 from sabg.model import CellSegmenter
-from sabg.postprocessing import CellDetection, DetectionPostprocessor
+from sabg.postprocessing import (
+    CellDetection,
+    DetectionPostprocessor,
+)
 
 from .models import (
     AnalyzedCell,
+    ImageAnalysisCalculation,
+    ImageAnalysisDiagnostics,
     ImageAnalysisResult,
     ImageInput,
 )
@@ -35,6 +47,36 @@ class ImageAnalysisPipeline:
         self,
         image: ImageInput,
     ) -> ImageAnalysisResult:
+        """
+        Выполняет обычный анализ изображения.
+
+        Промежуточные диагностические данные после завершения
+        расчёта не сохраняются.
+        """
+        calculation = self._calculate(image)
+        return calculation.result
+
+    def run_with_diagnostics(
+        self,
+        image: ImageInput,
+    ) -> ImageAnalysisCalculation:
+        """
+        Выполняет анализ и возвращает данные для визуализации.
+
+        PixelScoreMap сохраняется в diagnostics и может быть
+        передан в ImageDiagnosticRenderer.
+        """
+        return self._calculate(image)
+
+    def _calculate(
+        self,
+        image: ImageInput,
+    ) -> ImageAnalysisCalculation:
+        """
+        Выполняет общий расчёт для обычного и диагностического запуска.
+
+        PixelScoreMap строится ровно один раз.
+        """
         image_tensor = prepare_model_input(image)
 
         raw_prediction = self._segmenter.predict(
@@ -47,12 +89,23 @@ class ImageAnalysisPipeline:
             )
         )
 
+        score_map = self._pixel_score_calculator.calculate(
+            image.pixels_rgb
+        )
+
         if detection_result.is_empty:
-            return ImageAnalysisResult(
+            result = ImageAnalysisResult(
                 image_id=image.image_id,
                 width_px=image.width_px,
                 height_px=image.height_px,
                 cells=(),
+            )
+
+            return ImageAnalysisCalculation(
+                result=result,
+                diagnostics=ImageAnalysisDiagnostics(
+                    score_map=score_map
+                ),
             )
 
         background_results = self._background_builder.build(
@@ -64,10 +117,6 @@ class ImageAnalysisPipeline:
             for result in background_results
         }
 
-        score_map = self._pixel_score_calculator.calculate(
-            image.pixels_rgb
-        )
-
         analyzed_cells = tuple(
             self._analyze_cell(
                 score_map=score_map,
@@ -77,11 +126,18 @@ class ImageAnalysisPipeline:
             for cell in detection_result.cells
         )
 
-        return ImageAnalysisResult(
+        result = ImageAnalysisResult(
             image_id=image.image_id,
             width_px=image.width_px,
             height_px=image.height_px,
             cells=analyzed_cells,
+        )
+
+        return ImageAnalysisCalculation(
+            result=result,
+            diagnostics=ImageAnalysisDiagnostics(
+                score_map=score_map
+            ),
         )
 
     def _analyze_cell(
@@ -89,9 +145,14 @@ class ImageAnalysisPipeline:
         *,
         score_map: PixelScoreMap,
         cell: CellDetection,
-        background_results: dict[int, LocalBackgroundResult],
+        background_results: dict[
+            int,
+            LocalBackgroundResult,
+        ],
     ) -> AnalyzedCell:
-        background_result = background_results.get(cell.cell_id)
+        background_result = background_results.get(
+            cell.cell_id
+        )
 
         if background_result is None:
             raise RuntimeError(
