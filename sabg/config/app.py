@@ -10,7 +10,7 @@ from sabg.postprocessing.config import (
     DetectionPostprocessingConfig,
 )
 from sabg.runtime.config import RuntimeConfig
-from sabg.visualization import VisualizationConfig
+from sabg.diagnostic import VisualizationConfig
 
 from .base import ConfigModel
 

@@ -3,7 +3,7 @@
 или нескольких изображений.
 
 Публичный интерфейс модуля:
-    - SampleDescriptor;
+    - SampleInfo;
     - SampleAnalysisResult;
     - SampleAnalysisPipeline;
     - ошибки организации анализа образца.
@@ -16,7 +16,7 @@ from .errors import (
 )
 from .models import (
     SampleAnalysisResult,
-    SampleDescriptor,
+    SampleInfo,
 )
 from .pipeline import SampleAnalysisPipeline
 
@@ -26,5 +26,5 @@ __all__ = [
     "SampleAnalysisError",
     "SampleAnalysisPipeline",
     "SampleAnalysisResult",
-    "SampleDescriptor",
+    "SampleInfo",
 ]

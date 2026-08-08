@@ -6,6 +6,7 @@ from sabg.analysis.pixel_score import PixelScoreCalculator
 from sabg.application import AnalysisService
 from sabg.background import LocalBackgroundBuilder
 from sabg.config.app import AppConfig
+from sabg.diagnostic import ImageDiagnosticRenderer
 from sabg.image_analysis import ImageAnalysisPipeline
 from sabg.image_sources import FolderImageSource
 from sabg.model import CellSegmenter
@@ -58,7 +59,13 @@ def build_application(
         config.image_loading
     )
 
+    diagnostic_renderer = ImageDiagnosticRenderer(
+        config.visualization
+    )
+
     return AnalysisService(
+        image_pipeline=image_pipeline,
         sample_pipeline=sample_pipeline,
         folder_source=folder_source,
+        diagnostic_renderer=diagnostic_renderer,
     )

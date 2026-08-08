@@ -9,7 +9,7 @@ RGBImage = npt.NDArray[np.uint8]
 
 
 @dataclass(frozen=True)
-class ImageDiagnosticVisualization:
+class ImageDiagnostic:
     """
     Полный визуальный разбор одного изображения.
 

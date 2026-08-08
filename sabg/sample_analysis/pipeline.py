@@ -12,7 +12,7 @@ from .errors import (
 )
 from .models import (
     SampleAnalysisResult,
-    SampleDescriptor,
+    SampleInfo,
 )
 
 
@@ -33,10 +33,13 @@ class SampleAnalysisPipeline:
     def analyze(
         self,
         *,
-        sample: SampleDescriptor,
+        sample_id: str,
         images: Iterable[ImageInput],
+        sample_info: SampleInfo | None = None,
         analyzed_at: datetime | None = None,
     ) -> SampleAnalysisResult:
+        self._validate_sample_id(sample_id)
+
         analysis_time = (
             analyzed_at
             if analyzed_at is not None
@@ -48,7 +51,7 @@ class SampleAnalysisPipeline:
 
         for image in images:
             self._validate_unique_image_id(
-                sample=sample,
+                sample_id=sample_id,
                 image=image,
                 encountered_image_ids=encountered_image_ids,
             )
@@ -60,25 +63,31 @@ class SampleAnalysisPipeline:
 
         if not image_results:
             raise EmptySampleError(
-                f"Образец {sample.sample_id!r} "
+                f"Образец {sample_id!r} "
                 "не содержит изображений."
             )
 
         return SampleAnalysisResult(
-            sample=sample,
+            sample_id=sample_id,
+            sample_info=sample_info,
             analyzed_at=analysis_time,
             images=tuple(image_results),
         )
 
     @staticmethod
+    def _validate_sample_id(sample_id: str) -> None:
+        if not sample_id.strip():
+            raise ValueError("sample_id не должен быть пустым.")
+
+    @staticmethod
     def _validate_unique_image_id(
         *,
-        sample: SampleDescriptor,
+        sample_id: str,
         image: ImageInput,
         encountered_image_ids: set[str],
     ) -> None:
         if image.image_id in encountered_image_ids:
             raise DuplicateImageIdError(
-                sample_id=sample.sample_id,
+                sample_id=sample_id,
                 image_id=image.image_id,
             )

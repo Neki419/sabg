@@ -6,9 +6,9 @@ from datetime import datetime
 from sabg.image_analysis import ImageAnalysisResult
 from sabg.sample_analysis import (
     SampleAnalysisResult,
-    SampleDescriptor,
+    SampleInfo,
 )
-from sabg.visualization import ImageDiagnosticVisualization
+from sabg.diagnostic import ImageDiagnostic
 
 
 @dataclass(frozen=True)
@@ -16,7 +16,7 @@ class ImageDiagnosticResult:
     """Анализ одного изображения вместе с визуализацией."""
 
     analysis: ImageAnalysisResult
-    visualization: ImageDiagnosticVisualization
+    visualization: ImageDiagnostic
 
 
 @dataclass(frozen=True)
@@ -27,7 +27,8 @@ class SampleImageDiagnosticResult:
     Используется при потоковой обработке папки.
     """
 
-    sample: SampleDescriptor
+    sample_id: str
+    sample_info: SampleInfo | None
     analyzed_at: datetime
     image: ImageDiagnosticResult
 
@@ -41,7 +42,8 @@ class SampleDiagnosticResult:
     визуализации всех изображений.
     """
 
-    sample: SampleDescriptor
+    sample_id: str
+    sample_info: SampleInfo | None
     analyzed_at: datetime
     images: tuple[ImageDiagnosticResult, ...]
 
@@ -62,7 +64,8 @@ class SampleDiagnosticResult:
         Возвращает обычный результат образца без повторного анализа.
         """
         return SampleAnalysisResult(
-            sample=self.sample,
+            sample_id=self.sample_id,
+            sample_info=self.sample_info,
             analyzed_at=self.analyzed_at,
             images=tuple(
                 image.analysis

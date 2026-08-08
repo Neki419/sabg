@@ -6,11 +6,11 @@
 """
 
 from .config import VisualizationConfig
-from .models import ImageDiagnosticVisualization
+from .models import ImageDiagnostic
 from .renderer import ImageDiagnosticRenderer
 
 __all__ = [
+    "ImageDiagnostic",
     "ImageDiagnosticRenderer",
-    "ImageDiagnosticVisualization",
     "VisualizationConfig",
 ]

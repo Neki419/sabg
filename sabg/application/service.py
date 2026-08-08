@@ -4,19 +4,19 @@ from collections.abc import Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 
+from sabg.diagnostic import ImageDiagnosticRenderer
 from sabg.image_analysis import (
     ImageAnalysisPipeline,
     ImageInput,
 )
-from sabg.image_sources import FolderImageSource
+from sabg.image_sources import FolderImageSource, load_image_file
 from sabg.sample_analysis import (
     DuplicateImageIdError,
     EmptySampleError,
     SampleAnalysisPipeline,
     SampleAnalysisResult,
-    SampleDescriptor,
+    SampleInfo,
 )
-from sabg.visualization import ImageDiagnosticRenderer
 
 from .models import (
     ImageDiagnosticResult,
@@ -49,29 +49,73 @@ class AnalysisService:
     def analyze_sample(
         self,
         *,
-        sample: SampleDescriptor,
+        sample_id: str,
         images: Iterable[ImageInput],
+        sample_info: SampleInfo | None = None,
     ) -> SampleAnalysisResult:
         """Анализирует образец из произвольного набора изображений."""
         return self._sample_pipeline.analyze(
-            sample=sample,
+            sample_id=sample_id,
             images=images,
+            sample_info=sample_info,
         )
 
     def analyze_sample_folder(
         self,
         *,
-        sample: SampleDescriptor,
         folder_path: str | Path,
+        sample_id: str | None = None,
+        sample_info: SampleInfo | None = None,
     ) -> SampleAnalysisResult:
         """Анализирует образец из папки изображений."""
+        folder = Path(folder_path)
         images = self._folder_source.iter_images(
-            folder_path
+            folder
         )
 
         return self.analyze_sample(
-            sample=sample,
+            sample_id=sample_id or folder.name,
             images=images,
+            sample_info=sample_info,
+        )
+
+    def analyze_image_path(
+        self,
+        path: str | Path,
+        *,
+        sample_id: str | None = None,
+        sample_info: SampleInfo | None = None,
+    ) -> SampleAnalysisResult:
+        """Анализирует один файл как образец из одного изображения."""
+        image_path = Path(path)
+
+        return self.analyze_sample(
+            sample_id=sample_id or image_path.stem,
+            images=(load_image_file(image_path),),
+            sample_info=sample_info,
+        )
+
+    def analyze_path(
+        self,
+        path: str | Path,
+        *,
+        sample_id: str | None = None,
+        sample_info: SampleInfo | None = None,
+    ) -> SampleAnalysisResult:
+        """Анализирует путь к папке изображений или одному файлу."""
+        input_path = Path(path)
+
+        if input_path.is_dir():
+            return self.analyze_sample_folder(
+                folder_path=input_path,
+                sample_id=sample_id,
+                sample_info=sample_info,
+            )
+
+        return self.analyze_image_path(
+            input_path,
+            sample_id=sample_id,
+            sample_info=sample_info,
         )
 
     def analyze_image_with_diagnostics(
@@ -99,8 +143,9 @@ class AnalysisService:
     def iter_sample_with_diagnostics(
         self,
         *,
-        sample: SampleDescriptor,
+        sample_id: str,
         images: Iterable[ImageInput],
+        sample_info: SampleInfo | None = None,
         analyzed_at: datetime | None = None,
     ) -> Iterator[SampleImageDiagnosticResult]:
         """
@@ -109,6 +154,8 @@ class AnalysisService:
         В памяти одновременно находится диагностика только одного
         изображения, если вызывающий код не сохраняет результаты.
         """
+        self._validate_sample_id(sample_id)
+
         analysis_time = (
             analyzed_at
             if analyzed_at is not None
@@ -123,7 +170,7 @@ class AnalysisService:
 
             if image.image_id in encountered_image_ids:
                 raise DuplicateImageIdError(
-                    sample_id=sample.sample_id,
+                    sample_id=sample_id,
                     image_id=image.image_id,
                 )
 
@@ -132,7 +179,8 @@ class AnalysisService:
             )
 
             yield SampleImageDiagnosticResult(
-                sample=sample,
+                sample_id=sample_id,
+                sample_info=sample_info,
                 analyzed_at=analysis_time,
                 image=diagnostic,
             )
@@ -141,35 +189,39 @@ class AnalysisService:
 
         if not image_found:
             raise EmptySampleError(
-                f"Образец {sample.sample_id!r} "
+                f"Образец {sample_id!r} "
                 "не содержит изображений."
             )
 
     def iter_sample_folder_with_diagnostics(
         self,
         *,
-        sample: SampleDescriptor,
         folder_path: str | Path,
+        sample_id: str | None = None,
+        sample_info: SampleInfo | None = None,
         analyzed_at: datetime | None = None,
     ) -> Iterator[SampleImageDiagnosticResult]:
         """
         Последовательно отдаёт диагностику изображений из папки.
         """
+        folder = Path(folder_path)
         images = self._folder_source.iter_images(
-            folder_path
+            folder
         )
 
         yield from self.iter_sample_with_diagnostics(
-            sample=sample,
+            sample_id=sample_id or folder.name,
             images=images,
+            sample_info=sample_info,
             analyzed_at=analyzed_at,
         )
 
     def analyze_sample_with_diagnostics(
         self,
         *,
-        sample: SampleDescriptor,
+        sample_id: str,
         images: Iterable[ImageInput],
+        sample_info: SampleInfo | None = None,
         analyzed_at: datetime | None = None,
     ) -> SampleDiagnosticResult:
         """
@@ -186,14 +238,16 @@ class AnalysisService:
 
         items = tuple(
             self.iter_sample_with_diagnostics(
-                sample=sample,
+                sample_id=sample_id,
                 images=images,
+                sample_info=sample_info,
                 analyzed_at=analysis_time,
             )
         )
 
         return SampleDiagnosticResult(
-            sample=sample,
+            sample_id=sample_id,
+            sample_info=sample_info,
             analyzed_at=analysis_time,
             images=tuple(
                 item.image
@@ -204,19 +258,71 @@ class AnalysisService:
     def analyze_sample_folder_with_diagnostics(
         self,
         *,
-        sample: SampleDescriptor,
         folder_path: str | Path,
+        sample_id: str | None = None,
+        sample_info: SampleInfo | None = None,
         analyzed_at: datetime | None = None,
     ) -> SampleDiagnosticResult:
         """
         Анализирует всю папку и сохраняет диагностику в памяти.
         """
+        folder = Path(folder_path)
         images = self._folder_source.iter_images(
-            folder_path
+            folder
         )
 
         return self.analyze_sample_with_diagnostics(
-            sample=sample,
+            sample_id=sample_id or folder.name,
             images=images,
+            sample_info=sample_info,
             analyzed_at=analyzed_at,
         )
+
+    def analyze_image_path_with_diagnostics(
+        self,
+        path: str | Path,
+        *,
+        sample_id: str | None = None,
+        sample_info: SampleInfo | None = None,
+        analyzed_at: datetime | None = None,
+    ) -> SampleDiagnosticResult:
+        """Анализирует один файл с диагностической визуализацией."""
+        image_path = Path(path)
+
+        return self.analyze_sample_with_diagnostics(
+            sample_id=sample_id or image_path.stem,
+            images=(load_image_file(image_path),),
+            sample_info=sample_info,
+            analyzed_at=analyzed_at,
+        )
+
+    def analyze_path_with_diagnostics(
+        self,
+        path: str | Path,
+        *,
+        sample_id: str | None = None,
+        sample_info: SampleInfo | None = None,
+        analyzed_at: datetime | None = None,
+    ) -> SampleDiagnosticResult:
+        """Анализирует файл или папку с диагностикой."""
+        input_path = Path(path)
+
+        if input_path.is_dir():
+            return self.analyze_sample_folder_with_diagnostics(
+                folder_path=input_path,
+                sample_id=sample_id,
+                sample_info=sample_info,
+                analyzed_at=analyzed_at,
+            )
+
+        return self.analyze_image_path_with_diagnostics(
+            input_path,
+            sample_id=sample_id,
+            sample_info=sample_info,
+            analyzed_at=analyzed_at,
+        )
+
+    @staticmethod
+    def _validate_sample_id(sample_id: str) -> None:
+        if not sample_id.strip():
+            raise ValueError("sample_id не должен быть пустым.")

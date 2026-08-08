@@ -27,7 +27,7 @@ from .colors import (
 )
 from .config import VisualizationConfig
 from .models import (
-    ImageDiagnosticVisualization,
+    ImageDiagnostic,
     RGBImage,
 )
 
@@ -53,7 +53,7 @@ class ImageDiagnosticRenderer:
         image: ImageInput,
         result: ImageAnalysisResult,
         score_map: PixelScoreMap,
-    ) -> ImageDiagnosticVisualization:
+    ) -> ImageDiagnostic:
         self._validate_inputs(
             image=image,
             result=result,
@@ -91,7 +91,7 @@ class ImageDiagnosticRenderer:
             )
         )
 
-        return ImageDiagnosticVisualization(
+        return ImageDiagnostic(
             detection_overlay_rgb=detection_overlay,
             analysis_regions_rgb=analysis_regions,
             pixel_score_rgb=pixel_score,

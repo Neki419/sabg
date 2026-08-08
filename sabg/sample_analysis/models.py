@@ -7,33 +7,32 @@ from sabg.image_analysis import ImageAnalysisResult
 
 
 @dataclass(frozen=True)
-class SampleDescriptor:
-    """
-    Описание одного биологического образца.
+class SampleInfo:
+    """Опциональная биологическая информация об образце."""
 
-    В текущей предметной модели один образец соответствует
-    одной окрашенной чашке. Все его изображения относятся
-    к одной клеточной линии, пассажу и условию.
-    """
-
-    sample_id: str
-    cell_line: str
-    passage: int
-    condition: str
+    cell_line: str | None = None
+    passage: int | None = None
+    condition: str | None = None
 
     def __post_init__(self) -> None:
-        if not self.sample_id.strip():
-            raise ValueError("sample_id не должен быть пустым.")
-
-        if not self.cell_line.strip():
+        if (
+            self.cell_line is not None
+            and not self.cell_line.strip()
+        ):
             raise ValueError("cell_line не должен быть пустым.")
 
-        if self.passage < 0:
+        if (
+            self.passage is not None
+            and self.passage < 0
+        ):
             raise ValueError(
                 "passage не должен быть отрицательным."
             )
 
-        if not self.condition.strip():
+        if (
+            self.condition is not None
+            and not self.condition.strip()
+        ):
             raise ValueError("condition не должен быть пустым.")
 
 
@@ -46,7 +45,8 @@ class SampleAnalysisResult:
     Модель ничего не усредняет и не смешивает между изображениями.
     """
 
-    sample: SampleDescriptor
+    sample_id: str
+    sample_info: SampleInfo | None
     analyzed_at: datetime
     images: tuple[ImageAnalysisResult, ...]
 
