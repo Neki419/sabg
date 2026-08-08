@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterable, Iterator
 from datetime import datetime, timezone
 from pathlib import Path
+from time import perf_counter
+from uuid import uuid4
 
 from sabg.diagnostic import ImageDiagnosticRenderer
 from sabg.image_analysis import (
@@ -17,6 +20,13 @@ from sabg.sample_analysis import (
     SampleAnalysisResult,
     SampleInfo,
 )
+from sabg.observability.context import (
+    get_log_context,
+    logging_context,
+)
+from sabg.observability.events import log_event
+from sabg.observability.summaries import summarize_sample_images
+from sabg.observability.timing import timed_stage
 
 from .models import (
     ImageDiagnosticResult,
@@ -45,6 +55,7 @@ class AnalysisService:
         self._sample_pipeline = sample_pipeline
         self._folder_source = folder_source
         self._diagnostic_renderer = diagnostic_renderer
+        self._logger = logging.getLogger(__name__)
 
     def analyze_sample(
         self,
@@ -123,17 +134,29 @@ class AnalysisService:
         image: ImageInput,
     ) -> ImageDiagnosticResult:
         """Анализирует одно изображение и строит визуализацию."""
+        timings_ms: dict[str, float] = {}
         calculation = (
             self._image_pipeline.run_with_diagnostics(
                 image
             )
         )
 
-        visualization = self._diagnostic_renderer.render(
-            image=image,
-            result=calculation.result,
-            score_map=calculation.diagnostics.score_map,
-        )
+        with logging_context(image_id=image.image_id):
+            with timed_stage(timings_ms, "visualization"):
+                visualization = self._diagnostic_renderer.render(
+                    image=image,
+                    result=calculation.result,
+                    score_map=calculation.diagnostics.score_map,
+                )
+
+            log_event(
+                self._logger,
+                logging.DEBUG,
+                "visualization.completed",
+                duration_ms=timings_ms["visualization"],
+                width_px=image.width_px,
+                height_px=image.height_px,
+            )
 
         return ImageDiagnosticResult(
             analysis=calculation.result,
@@ -162,36 +185,99 @@ class AnalysisService:
             else datetime.now(timezone.utc)
         )
 
-        encountered_image_ids: set[str] = set()
-        image_found = False
+        run_id = get_log_context().get("run_id") or str(uuid4())
 
-        for image in images:
-            image_found = True
-
-            if image.image_id in encountered_image_ids:
-                raise DuplicateImageIdError(
-                    sample_id=sample_id,
-                    image_id=image.image_id,
-                )
-
-            diagnostic = self.analyze_image_with_diagnostics(
-                image
-            )
-
-            yield SampleImageDiagnosticResult(
+        with logging_context(
+            run_id=run_id,
+            sample_id=sample_id,
+        ):
+            yield from self._iter_sample_with_diagnostics_and_logging(
                 sample_id=sample_id,
                 sample_info=sample_info,
+                images=images,
                 analyzed_at=analysis_time,
-                image=diagnostic,
             )
 
-            encountered_image_ids.add(image.image_id)
+    def _iter_sample_with_diagnostics_and_logging(
+        self,
+        *,
+        sample_id: str,
+        sample_info: SampleInfo | None,
+        images: Iterable[ImageInput],
+        analyzed_at: datetime,
+    ) -> Iterator[SampleImageDiagnosticResult]:
+        started_at = perf_counter()
+        encountered_image_ids: set[str] = set()
+        collected_results: list[ImageDiagnosticResult] = []
 
-        if not image_found:
-            raise EmptySampleError(
-                f"Образец {sample_id!r} "
-                "не содержит изображений."
+        log_event(
+            self._logger,
+            logging.INFO,
+            "sample.analysis.started",
+            mode="diagnostic",
+            sample_info=sample_info,
+            analyzed_at=analyzed_at.isoformat(),
+        )
+
+        try:
+            for image in images:
+                if image.image_id in encountered_image_ids:
+                    raise DuplicateImageIdError(
+                        sample_id=sample_id,
+                        image_id=image.image_id,
+                    )
+
+                diagnostic = self.analyze_image_with_diagnostics(
+                    image
+                )
+
+                collected_results.append(diagnostic)
+
+                yield SampleImageDiagnosticResult(
+                    sample_id=sample_id,
+                    sample_info=sample_info,
+                    analyzed_at=analyzed_at,
+                    image=diagnostic,
+                )
+
+                encountered_image_ids.add(image.image_id)
+
+            if not collected_results:
+                raise EmptySampleError(
+                    f"Образец {sample_id!r} "
+                    "не содержит изображений."
+                )
+
+            log_event(
+                self._logger,
+                logging.INFO,
+                "sample.analysis.completed",
+                mode="diagnostic",
+                duration_ms=round(
+                    (perf_counter() - started_at) * 1000.0,
+                    3,
+                ),
+                **summarize_sample_images(
+                    tuple(
+                        result.analysis
+                        for result in collected_results
+                    )
+                ),
             )
+        except Exception:
+            log_event(
+                self._logger,
+                logging.ERROR,
+                "sample.analysis.failed",
+                mode="diagnostic",
+                duration_ms=round(
+                    (perf_counter() - started_at) * 1000.0,
+                    3,
+                ),
+                processed_image_count=len(collected_results),
+                exc_info=True,
+            )
+            raise
 
     def iter_sample_folder_with_diagnostics(
         self,

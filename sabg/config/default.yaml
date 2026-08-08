@@ -73,3 +73,11 @@ image_loading:
     - .tif
     - .tiff
     - .bmp
+
+logging:
+  level: INFO
+  format: console
+  log_stage_statistics: true
+  log_image_statistics: true
+  slow_image_threshold_ms: 5000.0
+  maximum_logged_items: 20

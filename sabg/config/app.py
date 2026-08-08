@@ -6,6 +6,7 @@ from sabg.analysis.config import CellColorAnalysisConfig
 from sabg.background.config import LocalBackgroundConfig
 from sabg.image_sources.config import FolderImageSourceConfig
 from sabg.model.config import ModelConfig
+from sabg.observability.config import LoggingConfig
 from sabg.postprocessing.config import (
     DetectionPostprocessingConfig,
 )
@@ -47,4 +48,7 @@ class AppConfig(ConfigModel):
     )
     visualization: VisualizationConfig = Field(
         default_factory=VisualizationConfig
+    )
+    logging: LoggingConfig = Field(
+        default_factory=LoggingConfig
     )

@@ -67,4 +67,4 @@ class ModelConfig(ConfigModel):
     weights: ModelWeightsConfig = Field(
         default_factory=ModelWeightsConfig
     )
-    runtime: RuntimeConfig = Field(default_factory=RuntimeConfig())
+    runtime: RuntimeConfig = Field(default_factory=RuntimeConfig)

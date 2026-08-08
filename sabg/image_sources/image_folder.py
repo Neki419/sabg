@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Iterator
 from pathlib import Path
 
 from sabg.image_analysis import ImageInput
+from sabg.observability.events import log_event
 
 from .config import FolderImageSourceConfig
 from .errors import (
@@ -27,8 +29,15 @@ class FolderImageSource:
         folder: str | Path,
     ) -> Iterator[ImageInput]:
         folder_path = Path(folder)
+        logger = logging.getLogger(__name__)
 
         if not folder_path.is_dir():
+            log_event(
+                logger,
+                logging.ERROR,
+                "image_source.folder.not_found",
+                folder_path=folder_path,
+            )
             raise ImageFolderNotFoundError(
                 f"Папка изображений не найдена: {folder_path}."
             )
@@ -36,9 +45,31 @@ class FolderImageSource:
         image_paths = self._collect_image_paths(folder_path)
 
         if not image_paths:
+            log_event(
+                logger,
+                logging.ERROR,
+                "image_source.folder.empty",
+                folder_path=folder_path,
+                recursive=self._config.recursive,
+                allowed_extensions=tuple(
+                    self._config.allowed_extensions
+                ),
+            )
             raise NoImagesFoundError(
                 f"В папке {folder_path} нет подходящих изображений."
             )
+
+        log_event(
+            logger,
+            logging.INFO,
+            "image_source.folder.scanned",
+            folder_path=folder_path,
+            image_count=len(image_paths),
+            recursive=self._config.recursive,
+            allowed_extensions=tuple(
+                self._config.allowed_extensions
+            ),
+        )
 
         for image_path in image_paths:
             yield load_image_file(

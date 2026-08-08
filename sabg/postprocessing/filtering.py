@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections import Counter
+
 import numpy as np
 from scipy.ndimage import (
     binary_erosion,
@@ -16,6 +18,8 @@ from .models import (
     CellDetection,
     CellDetectionResult,
     CellMasks,
+    DetectionPostprocessingStatistics,
+    DetectionRejectionReason,
 )
 
 
@@ -50,9 +54,10 @@ class DetectionPostprocessor:
         )
 
         cells: list[CellDetection] = []
+        rejected_by_reason: Counter[str] = Counter()
 
         for prediction_index in range(len(prediction)):
-            cell = self._process_instance(
+            cell, rejection_reason = self._process_instance(
                 prediction,
                 prediction_index=prediction_index,
                 cell_id=len(cells) + 1,
@@ -60,11 +65,18 @@ class DetectionPostprocessor:
 
             if cell is not None:
                 cells.append(cell)
+            elif rejection_reason is not None:
+                rejected_by_reason[rejection_reason.value] += 1
 
         return CellDetectionResult(
             image_height_px=image_height_px,
             image_width_px=image_width_px,
             cells=tuple(cells),
+            statistics=DetectionPostprocessingStatistics(
+                input_count=len(prediction),
+                accepted_count=len(cells),
+                rejected_by_reason=dict(rejected_by_reason),
+            ),
         )
 
     def _process_instance(
@@ -73,7 +85,10 @@ class DetectionPostprocessor:
         *,
         prediction_index: int,
         cell_id: int,
-    ) -> CellDetection | None:
+    ) -> tuple[
+        CellDetection | None,
+        DetectionRejectionReason | None,
+    ]:
         class_label = int(
             prediction.labels[prediction_index].item()
         )
@@ -83,7 +98,7 @@ class DetectionPostprocessor:
         )
 
         if confidence < self._config.minimum_confidence:
-            return None
+            return None, DetectionRejectionReason.LOW_CONFIDENCE
 
         masks = self._build_masks(
             prediction,
@@ -91,16 +106,22 @@ class DetectionPostprocessor:
         )
 
         if not masks.analysis_mask.any():
-            return None
+            return None, DetectionRejectionReason.EMPTY_AFTER_EROSION
 
         if not self._has_sufficient_area(masks.analysis_mask):
-            return None
+            return None, DetectionRejectionReason.MINIMUM_AREA
 
         if (
             self._config.remove_disconnected_masks
             and self._is_disconnected(masks.segmentation_mask)
         ):
-            return None
+            return None, DetectionRejectionReason.DISCONNECTED_MASK
+
+        if (
+            self._config.remove_border_touching_masks
+            and _touches_image_border(masks.segmentation_mask)
+        ):
+            return None, DetectionRejectionReason.BORDER_TOUCHING
 
         box = _build_bounding_box(
             prediction,
@@ -114,7 +135,7 @@ class DetectionPostprocessor:
             box=box,
             segmentation_mask=masks.segmentation_mask,
             analysis_mask=masks.analysis_mask,
-        )
+        ), None
 
     def _build_masks(
         self,

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
+import logging
+
 from sabg.analysis.analyzer import CellColorAnalyzer
-from sabg.analysis.dominance import DominanceCalculator
 from sabg.analysis.pixel_score import PixelScoreCalculator
 from sabg.application import AnalysisService
 from sabg.background import LocalBackgroundBuilder
@@ -10,6 +11,11 @@ from sabg.diagnostic import ImageDiagnosticRenderer
 from sabg.image_analysis import ImageAnalysisPipeline
 from sabg.image_sources import FolderImageSource
 from sabg.model import CellSegmenter
+from sabg.observability import (
+    configure_logging,
+    log_event,
+)
+from sabg.observability.summaries import summarize_config
 from sabg.postprocessing import DetectionPostprocessor
 from sabg.sample_analysis import SampleAnalysisPipeline
 
@@ -18,6 +24,16 @@ def build_application(
     config: AppConfig,
 ) -> AnalysisService:
     """Собирает полностью настроенное приложение SABG."""
+    configure_logging(config.logging)
+    logger = logging.getLogger(__name__)
+
+    log_event(
+        logger,
+        logging.INFO,
+        "application.build.started",
+        config=summarize_config(config),
+    )
+
     segmenter = CellSegmenter(
         model_config=config.model,
         runtime_config=config.runtime,
@@ -35,12 +51,8 @@ def build_application(
         config.analysis.pixel_score
     )
 
-    dominance_calculator = DominanceCalculator(
-        config.analysis.dominance
-    )
-
     cell_color_analyzer = CellColorAnalyzer(
-        dominance_calculator=dominance_calculator
+        config.analysis
     )
 
     image_pipeline = ImageAnalysisPipeline(
@@ -49,6 +61,7 @@ def build_application(
         background_builder=background_builder,
         pixel_score_calculator=pixel_score_calculator,
         cell_color_analyzer=cell_color_analyzer,
+        logging_config=config.logging,
     )
 
     sample_pipeline = SampleAnalysisPipeline(
@@ -63,9 +76,17 @@ def build_application(
         config.visualization
     )
 
-    return AnalysisService(
+    service = AnalysisService(
         image_pipeline=image_pipeline,
         sample_pipeline=sample_pipeline,
         folder_source=folder_source,
         diagnostic_renderer=diagnostic_renderer,
     )
+
+    log_event(
+        logger,
+        logging.INFO,
+        "application.build.completed",
+    )
+
+    return service

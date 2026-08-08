@@ -1,10 +1,14 @@
 from __future__ import annotations
 
+import logging
 from collections.abc import Sequence
 
 import torch
 from huggingface_hub import hf_hub_download
 from torch import Tensor
+
+from sabg.observability.events import log_event
+from sabg.runtime import RuntimeConfig
 
 from .builder import build_mask_rcnn
 from .config import ModelConfig
@@ -17,13 +21,32 @@ class CellSegmenter:
     def __init__(
         self,
         model_config: ModelConfig,
+        runtime_config: RuntimeConfig | None = None,
     ) -> None:
-        self._device = torch.device(model_config.runtime.device)
+        self._logger = logging.getLogger(__name__)
+        runtime = runtime_config or model_config.runtime
+        self._device = torch.device(runtime.device)
+        log_event(
+            self._logger,
+            logging.INFO,
+            "model.initialization.started",
+            device=str(self._device),
+            model_config=_summarize_config(model_config),
+            runtime_config=_summarize_config(runtime),
+        )
+
         self._model = build_mask_rcnn(model_config.architecture)
 
         self._load_weights(model_config)
         self._model.to(self._device)
         self._model.eval()
+
+        log_event(
+            self._logger,
+            logging.INFO,
+            "model.initialization.completed",
+            device=str(self._device),
+        )
 
     @torch.inference_mode()
     def predict(
@@ -49,9 +72,24 @@ class CellSegmenter:
         )
 
     def _load_weights(self, config: ModelConfig) -> None:
+        log_event(
+            self._logger,
+            logging.INFO,
+            "model.weights.download.started",
+            repository_id=config.weights.repository_id,
+            filename=config.weights.filename,
+        )
+
         weights_path = hf_hub_download(
             repo_id=config.weights.repository_id,
             filename=config.weights.filename,
+        )
+
+        log_event(
+            self._logger,
+            logging.INFO,
+            "model.weights.download.completed",
+            weights_path=weights_path,
         )
 
         state_dict = torch.load(
@@ -61,6 +99,14 @@ class CellSegmenter:
         )
 
         self._model.load_state_dict(state_dict)
+
+        log_event(
+            self._logger,
+            logging.INFO,
+            "model.weights.loaded",
+            weights_path=weights_path,
+            device=str(self._device),
+        )
 
     @staticmethod
     def _convert_prediction(
@@ -72,3 +118,10 @@ class CellSegmenter:
             scores=prediction["scores"],
             mask_probabilities=prediction["masks"][:, 0],
         )
+
+
+def _summarize_config(config: object) -> object:
+    if hasattr(config, "model_dump"):
+        return config.model_dump(mode="json")
+
+    return {}
