@@ -1,14 +1,14 @@
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Iterable, Mapping
 from typing import Any
 
 import numpy as np
 
 from sabg.analysis import CellColorAnalysisStatus
 from sabg.background import BackgroundRegionStatus, LocalBackgroundResult
-from sabg.image_analysis.models import AnalyzedCell, ImageAnalysisResult
+from sabg.image_analysis.models import AnalyzedCell
 from sabg.model import RawImagePrediction
 from sabg.postprocessing import (
     CellDetection,
@@ -139,26 +139,6 @@ def summarize_cells(
             for cell in complete_cells
             if cell.color_analysis.relative_dominance is not None
         ),
-    }
-
-
-def summarize_sample_images(
-    images: Sequence[ImageAnalysisResult],
-) -> dict[str, Any]:
-    all_cells = [
-        cell
-        for image in images
-        for cell in image.cells
-    ]
-
-    return {
-        "image_count": len(images),
-        "empty_image_count": sum(
-            image.is_empty
-            for image in images
-        ),
-        "accepted_cell_count": len(all_cells),
-        **summarize_cells(tuple(all_cells)),
     }
 
 

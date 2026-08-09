@@ -7,8 +7,10 @@ from sabg.analysis.pixel_score import PixelScoreCalculator
 from sabg.application import AnalysisService
 from sabg.background import LocalBackgroundBuilder
 from sabg.config.app import AppConfig
-from sabg.diagnostic import ImageDiagnosticRenderer
-from sabg.image_analysis import ImageAnalysisPipeline
+from sabg.image_analysis import (
+    ImageAnalysisPipeline,
+    ImageDiagnosticRenderer,
+)
 from sabg.image_sources import FolderImageSource
 from sabg.model import CellSegmenter
 from sabg.observability import (
@@ -17,7 +19,6 @@ from sabg.observability import (
 )
 from sabg.observability.summaries import summarize_config
 from sabg.postprocessing import DetectionPostprocessor
-from sabg.sample_analysis import SampleAnalysisPipeline
 
 
 def build_application(
@@ -55,19 +56,6 @@ def build_application(
         config.analysis
     )
 
-    image_pipeline = ImageAnalysisPipeline(
-        segmenter=segmenter,
-        detection_postprocessor=detection_postprocessor,
-        background_builder=background_builder,
-        pixel_score_calculator=pixel_score_calculator,
-        cell_color_analyzer=cell_color_analyzer,
-        logging_config=config.logging,
-    )
-
-    sample_pipeline = SampleAnalysisPipeline(
-        image_pipeline=image_pipeline
-    )
-
     folder_source = FolderImageSource(
         config.image_loading
     )
@@ -76,11 +64,19 @@ def build_application(
         config.visualization
     )
 
+    image_pipeline = ImageAnalysisPipeline(
+        segmenter=segmenter,
+        detection_postprocessor=detection_postprocessor,
+        background_builder=background_builder,
+        pixel_score_calculator=pixel_score_calculator,
+        cell_color_analyzer=cell_color_analyzer,
+        diagnostic_renderer=diagnostic_renderer,
+        logging_config=config.logging,
+    )
+
     service = AnalysisService(
         image_pipeline=image_pipeline,
-        sample_pipeline=sample_pipeline,
         folder_source=folder_source,
-        diagnostic_renderer=diagnostic_renderer,
     )
 
     log_event(

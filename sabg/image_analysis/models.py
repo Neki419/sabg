@@ -7,9 +7,11 @@ from dataclasses import dataclass
 import numpy as np
 import numpy.typing as npt
 
-from sabg.analysis import CellColorAnalysis, PixelScoreMap
+from sabg.analysis import CellColorAnalysis
 from sabg.background.models import LocalBackgroundResult
 from sabg.postprocessing.models import CellDetection
+
+from .diagnostic.models import ImageDiagnostic
 
 RGBImage = npt.NDArray[np.uint8]
 
@@ -54,6 +56,7 @@ class ImageAnalysisResult:
     width_px: int
     height_px: int
     cells: tuple[AnalyzedCell, ...]
+    diagnostic: ImageDiagnostic | None = None
 
     @property
     def cell_count(self) -> int:
@@ -62,27 +65,3 @@ class ImageAnalysisResult:
     @property
     def is_empty(self) -> bool:
         return not self.cells
-
-@dataclass(frozen=True)
-class ImageAnalysisDiagnostics:
-    """
-    Промежуточные данные для визуальной проверки анализа.
-
-    Эти данные не входят в обычный постоянный результат,
-    поскольку могут занимать значительный объём памяти.
-    """
-
-    score_map: PixelScoreMap
-
-
-@dataclass(frozen=True)
-class ImageAnalysisCalculation:
-    """
-    Результат диагностического запуска одного изображения.
-
-    result содержит постоянный результат анализа.
-    diagnostics содержит временные данные для визуализации.
-    """
-
-    result: ImageAnalysisResult
-    diagnostics: ImageAnalysisDiagnostics

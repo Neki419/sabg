@@ -7,10 +7,8 @@
 
 from .config import VisualizationConfig
 from .models import ImageDiagnostic
-from .renderer import ImageDiagnosticRenderer
 
 __all__ = [
     "ImageDiagnostic",
-    "ImageDiagnosticRenderer",
     "VisualizationConfig",
 ]

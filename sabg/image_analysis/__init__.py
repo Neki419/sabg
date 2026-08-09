@@ -7,18 +7,19 @@
 
 from .models import (
     AnalyzedCell,
-    ImageAnalysisCalculation,
-    ImageAnalysisDiagnostics,
     ImageAnalysisResult,
     ImageInput,
 )
+from .diagnostic import ImageDiagnostic, VisualizationConfig
+from .diagnostic.renderer import ImageDiagnosticRenderer
 from .pipeline import ImageAnalysisPipeline
 
 __all__ = [
     "AnalyzedCell",
-    "ImageAnalysisCalculation",
-    "ImageAnalysisDiagnostics",
+    "ImageDiagnostic",
+    "ImageDiagnosticRenderer",
     "ImageAnalysisPipeline",
     "ImageAnalysisResult",
     "ImageInput",
+    "VisualizationConfig",
 ]

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from sabg.analysis import (
     CellColorAnalyzer,
@@ -29,11 +30,10 @@ from sabg.postprocessing import (
 
 from .models import (
     AnalyzedCell,
-    ImageAnalysisCalculation,
-    ImageAnalysisDiagnostics,
     ImageAnalysisResult,
     ImageInput,
 )
+from .diagnostic.renderer import ImageDiagnosticRenderer
 from .preprocessing import prepare_model_input
 
 
@@ -48,6 +48,7 @@ class ImageAnalysisPipeline:
         background_builder: LocalBackgroundBuilder,
         pixel_score_calculator: PixelScoreCalculator,
         cell_color_analyzer: CellColorAnalyzer,
+        diagnostic_renderer: ImageDiagnosticRenderer,
         logging_config: LoggingConfig | None = None,
     ) -> None:
         self._segmenter = segmenter
@@ -55,50 +56,40 @@ class ImageAnalysisPipeline:
         self._background_builder = background_builder
         self._pixel_score_calculator = pixel_score_calculator
         self._cell_color_analyzer = cell_color_analyzer
+        self._diagnostic_renderer = diagnostic_renderer
         self._logging_config = logging_config or LoggingConfig()
         self._logger = logging.getLogger(__name__)
 
     def run(
         self,
         image: ImageInput,
+        *,
+        include_diagnostic: bool = False,
     ) -> ImageAnalysisResult:
-        """
-        Выполняет обычный анализ изображения.
-
-        Промежуточные диагностические данные после завершения
-        расчёта не сохраняются.
-        """
-        calculation = self._calculate(image)
-        return calculation.result
-
-    def run_with_diagnostics(
-        self,
-        image: ImageInput,
-    ) -> ImageAnalysisCalculation:
-        """
-        Выполняет анализ и возвращает данные для визуализации.
-
-        PixelScoreMap сохраняется в diagnostics и может быть
-        передан в ImageDiagnosticRenderer.
-        """
-        return self._calculate(image)
+        """Анализирует изображение и при необходимости строит диагностику."""
+        return self._calculate(
+            image,
+            include_diagnostic=include_diagnostic,
+        )
 
     def _calculate(
         self,
         image: ImageInput,
-    ) -> ImageAnalysisCalculation:
-        """
-        Выполняет общий расчёт для обычного и диагностического запуска.
-
-        PixelScoreMap строится ровно один раз.
-        """
+        *,
+        include_diagnostic: bool,
+    ) -> ImageAnalysisResult:
         with logging_context(image_id=image.image_id):
-            return self._calculate_with_logging(image)
+            return self._calculate_with_logging(
+                image,
+                include_diagnostic=include_diagnostic,
+            )
 
     def _calculate_with_logging(
         self,
         image: ImageInput,
-    ) -> ImageAnalysisCalculation:
+        *,
+        include_diagnostic: bool,
+    ) -> ImageAnalysisResult:
         timings_ms: dict[str, float] = {}
 
         log_event(
@@ -193,6 +184,14 @@ class ImageAnalysisPipeline:
                     cells=(),
                 )
 
+                result = self._with_diagnostic(
+                    image=image,
+                    result=result,
+                    score_map=score_map,
+                    include_diagnostic=include_diagnostic,
+                    timings_ms=timings_ms,
+                )
+
                 self._log_image_completed(
                     result=result,
                     raw_summary=raw_summary,
@@ -202,12 +201,7 @@ class ImageAnalysisPipeline:
                     timings_ms=timings_ms,
                 )
 
-                return ImageAnalysisCalculation(
-                    result=result,
-                    diagnostics=ImageAnalysisDiagnostics(
-                        score_map=score_map
-                    ),
-                )
+                return result
 
             with timed_stage(timings_ms, "background"):
                 background_results = self._background_builder.build(
@@ -258,6 +252,14 @@ class ImageAnalysisPipeline:
                 cells=analyzed_cells,
             )
 
+            result = self._with_diagnostic(
+                image=image,
+                result=result,
+                score_map=score_map,
+                include_diagnostic=include_diagnostic,
+                timings_ms=timings_ms,
+            )
+
             self._log_image_completed(
                 result=result,
                 raw_summary=raw_summary,
@@ -267,12 +269,7 @@ class ImageAnalysisPipeline:
                 timings_ms=timings_ms,
             )
 
-            return ImageAnalysisCalculation(
-                result=result,
-                diagnostics=ImageAnalysisDiagnostics(
-                    score_map=score_map
-                ),
-            )
+            return result
         except Exception:
             log_event(
                 self._logger,
@@ -282,6 +279,34 @@ class ImageAnalysisPipeline:
                 exc_info=True,
             )
             raise
+
+    def _with_diagnostic(
+        self,
+        *,
+        image: ImageInput,
+        result: ImageAnalysisResult,
+        score_map: PixelScoreMap,
+        include_diagnostic: bool,
+        timings_ms: dict[str, float],
+    ) -> ImageAnalysisResult:
+        if not include_diagnostic:
+            return result
+
+        with timed_stage(timings_ms, "diagnostic"):
+            diagnostic = self._diagnostic_renderer.render(
+                image=image,
+                result=result,
+                score_map=score_map,
+            )
+
+        self._log_stage_event(
+            "image.diagnostic.completed",
+            duration_ms=timings_ms["diagnostic"],
+            width_px=image.width_px,
+            height_px=image.height_px,
+        )
+
+        return replace(result, diagnostic=diagnostic)
 
     def _log_stage_event(
         self,

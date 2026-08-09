@@ -1,17 +1,23 @@
-"""
-Пользовательские сценарии обычного и диагностического анализа.
-"""
+"""Публичные сценарии запуска анализа изображений."""
 
-from .models import (
-    ImageDiagnosticResult,
-    SampleDiagnosticResult,
-    SampleImageDiagnosticResult,
+from .api import (
+    analyze_image,
+    analyze_image_path,
+    configure,
+    get_service,
+    iter_folder,
+    iter_images,
+    iter_path,
 )
 from .service import AnalysisService
 
 __all__ = [
     "AnalysisService",
-    "ImageDiagnosticResult",
-    "SampleDiagnosticResult",
-    "SampleImageDiagnosticResult",
+    "analyze_image",
+    "analyze_image_path",
+    "configure",
+    "get_service",
+    "iter_folder",
+    "iter_images",
+    "iter_path",
 ]

@@ -11,7 +11,7 @@ from sabg.postprocessing.config import (
     DetectionPostprocessingConfig,
 )
 from sabg.runtime.config import RuntimeConfig
-from sabg.diagnostic import VisualizationConfig
+from sabg.image_analysis.diagnostic.config import VisualizationConfig
 
 from .base import ConfigModel
 
