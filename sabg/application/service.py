@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Iterator
+from contextlib import nullcontext
+from dataclasses import replace
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
+from sabg.export.exporter import ExportSession, ResultExporter
 from sabg.image_analysis import (
     ImageAnalysisPipeline,
     ImageAnalysisResult,
@@ -17,60 +20,76 @@ from sabg.observability.events import log_event
 
 
 class AnalysisService:
-    """Запускает анализ изображений из памяти, файла или папки."""
+    """Запускает анализ и опциональный экспорт изображений."""
 
     def __init__(
         self,
         *,
         image_pipeline: ImageAnalysisPipeline,
         folder_source: FolderImageSource,
+        result_exporter: ResultExporter,
+        diagnostic_enabled: bool = False,
     ) -> None:
         self._image_pipeline = image_pipeline
         self._folder_source = folder_source
+        self._result_exporter = result_exporter
+        self._diagnostic_enabled = diagnostic_enabled
         self._logger = logging.getLogger(__name__)
 
     def analyze_image(
         self,
         image: ImageInput,
         *,
-        include_diagnostic: bool = False,
+        include_diagnostic: bool | None = None,
+        export: bool | None = None,
+        output_directory: str | Path | None = None,
     ) -> ImageAnalysisResult:
         """Анализирует уже загруженное изображение."""
-        return self._image_pipeline.run(
-            image,
-            include_diagnostic=include_diagnostic,
+        return self._single_result(
+            self._iter_run(
+                (image,),
+                include_diagnostic=include_diagnostic,
+                export=export,
+                output_directory=output_directory,
+                source_type="iterable",
+            )
         )
 
     def analyze_image_path(
         self,
         path: str | Path,
         *,
-        include_diagnostic: bool = False,
+        include_diagnostic: bool | None = None,
+        export: bool | None = None,
+        output_directory: str | Path | None = None,
     ) -> ImageAnalysisResult:
         """Загружает и анализирует один файл изображения."""
         image_path = Path(path)
-        image = load_image_file(image_path)
-
-        with logging_context(
-            run_id=str(uuid4()),
-            source_path=image_path,
-            source_type="file",
-        ):
-            return self.analyze_image(
-                image,
+        return self._single_result(
+            self._iter_run(
+                (load_image_file(image_path),),
                 include_diagnostic=include_diagnostic,
+                export=export,
+                output_directory=output_directory,
+                source_type="file",
+                source_path=image_path,
             )
+        )
 
     def iter_images(
         self,
         images: Iterable[ImageInput],
         *,
-        include_diagnostic: bool = False,
+        include_diagnostic: bool | None = None,
+        export: bool | None = None,
+        output_directory: str | Path | None = None,
     ) -> Iterator[ImageAnalysisResult]:
         """Последовательно анализирует произвольный набор изображений."""
         yield from self._iter_run(
             images,
             include_diagnostic=include_diagnostic,
+            export=export,
+            output_directory=output_directory,
             source_type="iterable",
         )
 
@@ -78,13 +97,17 @@ class AnalysisService:
         self,
         folder_path: str | Path,
         *,
-        include_diagnostic: bool = False,
+        include_diagnostic: bool | None = None,
+        export: bool | None = None,
+        output_directory: str | Path | None = None,
     ) -> Iterator[ImageAnalysisResult]:
         """Последовательно загружает и анализирует изображения папки."""
         folder = Path(folder_path)
         yield from self._iter_run(
             self._folder_source.iter_images(folder),
             include_diagnostic=include_diagnostic,
+            export=export,
+            output_directory=output_directory,
             source_type="folder",
             source_path=folder,
         )
@@ -93,7 +116,9 @@ class AnalysisService:
         self,
         path: str | Path,
         *,
-        include_diagnostic: bool = False,
+        include_diagnostic: bool | None = None,
+        export: bool | None = None,
+        output_directory: str | Path | None = None,
     ) -> Iterator[ImageAnalysisResult]:
         """Анализирует один файл или все изображения папки."""
         input_path = Path(path)
@@ -102,19 +127,25 @@ class AnalysisService:
             yield from self.iter_folder(
                 input_path,
                 include_diagnostic=include_diagnostic,
+                export=export,
+                output_directory=output_directory,
             )
             return
 
         yield self.analyze_image_path(
             input_path,
             include_diagnostic=include_diagnostic,
+            export=export,
+            output_directory=output_directory,
         )
 
     def _iter_run(
         self,
         images: Iterable[ImageInput],
         *,
-        include_diagnostic: bool,
+        include_diagnostic: bool | None,
+        export: bool | None,
+        output_directory: str | Path | None,
         source_type: str,
         source_path: Path | None = None,
     ) -> Iterator[ImageAnalysisResult]:
@@ -123,6 +154,31 @@ class AnalysisService:
         image_count = 0
         empty_image_count = 0
         cell_count = 0
+        return_diagnostic = self._resolve_option(
+            include_diagnostic,
+            default=self._diagnostic_enabled,
+        )
+        export_enabled = self._resolve_option(
+            export,
+            default=self._result_exporter.config.enabled,
+        )
+        build_diagnostic = return_diagnostic or (
+            export_enabled
+            and self._result_exporter.config.diagnostics.enabled
+        )
+        export_context = self._export_context(
+            enabled=export_enabled,
+            run_id=run_id,
+            source_type=source_type,
+            source_path=source_path,
+            output_directory=output_directory,
+        )
+
+        planned_output_directory = (
+            export_context.output_directory
+            if isinstance(export_context, ExportSession)
+            else None
+        )
 
         with logging_context(
             run_id=run_id,
@@ -133,19 +189,40 @@ class AnalysisService:
                 self._logger,
                 logging.INFO,
                 "analysis.run.started",
-                diagnostic_enabled=include_diagnostic,
+                diagnostic_enabled=return_diagnostic,
+                diagnostic_export_enabled=(
+                    export_enabled
+                    and self._result_exporter.config.diagnostics.enabled
+                ),
+                export_enabled=export_enabled,
+                output_directory=planned_output_directory,
             )
 
+            completed_session: ExportSession | None = None
             try:
-                for image in images:
-                    result = self.analyze_image(
-                        image,
-                        include_diagnostic=include_diagnostic,
-                    )
-                    image_count += 1
-                    empty_image_count += int(result.is_empty)
-                    cell_count += result.cell_count
-                    yield result
+                with export_context as export_session:
+                    for image in images:
+                        result = self._image_pipeline.run(
+                            image,
+                            include_diagnostic=build_diagnostic,
+                        )
+
+                        if export_session is not None:
+                            export_session.write(result)
+
+                        image_count += 1
+                        empty_image_count += int(result.is_empty)
+                        cell_count += result.cell_count
+
+                        if (
+                            not return_diagnostic
+                            and result.diagnostic is not None
+                        ):
+                            result = replace(result, diagnostic=None)
+
+                        yield result
+
+                    completed_session = export_session
 
                 log_event(
                     self._logger,
@@ -155,6 +232,12 @@ class AnalysisService:
                     image_count=image_count,
                     empty_image_count=empty_image_count,
                     cell_count=cell_count,
+                    exported_files=(
+                        len(completed_session.numerical_paths)
+                        + len(completed_session.diagnostic_paths)
+                        if completed_session is not None
+                        else 0
+                    ),
                 )
             except Exception:
                 log_event(
@@ -168,6 +251,39 @@ class AnalysisService:
                     exc_info=True,
                 )
                 raise
+
+    def _export_context(
+        self,
+        *,
+        enabled: bool,
+        run_id: str,
+        source_type: str,
+        source_path: Path | None,
+        output_directory: str | Path | None,
+    ) -> ExportSession | nullcontext[None]:
+        if not enabled:
+            return nullcontext()
+        return self._result_exporter.open_session(
+            run_id=run_id,
+            source_type=source_type,
+            source_path=source_path,
+            root_directory=output_directory,
+        )
+
+    @staticmethod
+    def _resolve_option(value: bool | None, *, default: bool) -> bool:
+        return default if value is None else value
+
+    @staticmethod
+    def _single_result(
+        results: Iterator[ImageAnalysisResult],
+    ) -> ImageAnalysisResult:
+        collected = tuple(results)
+        if len(collected) != 1:
+            raise RuntimeError(
+                "Ожидался ровно один результат анализа изображения."
+            )
+        return collected[0]
 
     @staticmethod
     def _elapsed_ms(started_at: float) -> float:

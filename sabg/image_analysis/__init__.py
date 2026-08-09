@@ -10,12 +10,17 @@ from .models import (
     ImageAnalysisResult,
     ImageInput,
 )
-from .diagnostic import ImageDiagnostic, VisualizationConfig
+from .diagnostic import (
+    DiagnosticsConfig,
+    ImageDiagnostic,
+    VisualizationConfig,
+)
 from .diagnostic.renderer import ImageDiagnosticRenderer
 from .pipeline import ImageAnalysisPipeline
 
 __all__ = [
     "AnalyzedCell",
+    "DiagnosticsConfig",
     "ImageDiagnostic",
     "ImageDiagnosticRenderer",
     "ImageAnalysisPipeline",

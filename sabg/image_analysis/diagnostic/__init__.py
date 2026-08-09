@@ -5,10 +5,11 @@
 за их сохранение или отображение.
 """
 
-from .config import VisualizationConfig
+from .config import DiagnosticsConfig, VisualizationConfig
 from .models import ImageDiagnostic
 
 __all__ = [
+    "DiagnosticsConfig",
     "ImageDiagnostic",
     "VisualizationConfig",
 ]

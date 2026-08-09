@@ -7,6 +7,7 @@ from sabg.analysis.pixel_score import PixelScoreCalculator
 from sabg.application import AnalysisService
 from sabg.background import LocalBackgroundBuilder
 from sabg.config.app import AppConfig
+from sabg.export import ResultExporter
 from sabg.image_analysis import (
     ImageAnalysisPipeline,
     ImageDiagnosticRenderer,
@@ -60,6 +61,8 @@ def build_application(
         config.image_loading
     )
 
+    result_exporter = ResultExporter(config.export)
+
     diagnostic_renderer = ImageDiagnosticRenderer(
         config.visualization
     )
@@ -77,6 +80,8 @@ def build_application(
     service = AnalysisService(
         image_pipeline=image_pipeline,
         folder_source=folder_source,
+        result_exporter=result_exporter,
+        diagnostic_enabled=config.diagnostics.enabled,
     )
 
     log_event(

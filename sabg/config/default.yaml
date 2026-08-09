@@ -74,6 +74,29 @@ image_loading:
     - .tiff
     - .bmp
 
+diagnostics:
+  enabled: false
+
+export:
+  enabled: false
+  root_directory: ./output
+  group_by_source_folder: true
+  existing_file_policy: error
+
+  numerical:
+    formats:
+      - json
+      - csv
+
+  diagnostics:
+    enabled: false
+    image_format: png
+    save_board: true
+    save_detection_panel: false
+    save_analysis_regions_panel: false
+    save_pixel_score_panel: false
+    save_relative_dominance_panel: false
+
 logging:
   level: INFO
   format: console

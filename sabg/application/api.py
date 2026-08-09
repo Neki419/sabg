@@ -48,53 +48,73 @@ def get_service() -> AnalysisService:
 def analyze_image(
     image: ImageInput,
     *,
-    include_diagnostic: bool = False,
+    include_diagnostic: bool | None = None,
+    export: bool | None = None,
+    output_directory: str | Path | None = None,
 ) -> ImageAnalysisResult:
     return get_service().analyze_image(
         image,
         include_diagnostic=include_diagnostic,
+        export=export,
+        output_directory=output_directory,
     )
 
 
 def analyze_image_path(
     path: str | Path,
     *,
-    include_diagnostic: bool = False,
+    include_diagnostic: bool | None = None,
+    export: bool | None = None,
+    output_directory: str | Path | None = None,
 ) -> ImageAnalysisResult:
     return get_service().analyze_image_path(
         path,
         include_diagnostic=include_diagnostic,
+        export=export,
+        output_directory=output_directory,
     )
 
 
 def iter_images(
     images: Iterable[ImageInput],
     *,
-    include_diagnostic: bool = False,
+    include_diagnostic: bool | None = None,
+    export: bool | None = None,
+    output_directory: str | Path | None = None,
 ) -> Iterator[ImageAnalysisResult]:
     return get_service().iter_images(
         images,
         include_diagnostic=include_diagnostic,
+        export=export,
+        output_directory=output_directory,
     )
 
 
 def iter_folder(
     folder_path: str | Path,
     *,
-    include_diagnostic: bool = False,
+    include_diagnostic: bool | None = None,
+    export: bool | None = None,
+    output_directory: str | Path | None = None,
 ) -> Iterator[ImageAnalysisResult]:
     return get_service().iter_folder(
         folder_path,
         include_diagnostic=include_diagnostic,
+        export=export,
+        output_directory=output_directory,
     )
 
 
 def iter_path(
     path: str | Path,
     *,
-    include_diagnostic: bool = False,
+    include_diagnostic: bool | None = None,
+    export: bool | None = None,
+    output_directory: str | Path | None = None,
 ) -> Iterator[ImageAnalysisResult]:
     return get_service().iter_path(
         path,
         include_diagnostic=include_diagnostic,
+        export=export,
+        output_directory=output_directory,
     )

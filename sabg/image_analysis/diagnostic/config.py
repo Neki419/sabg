@@ -5,6 +5,12 @@ from pydantic import Field
 from sabg.config.base import ConfigModel
 
 
+class DiagnosticsConfig(ConfigModel):
+    """Настройки включения диагностики в возвращаемый результат."""
+
+    enabled: bool = False
+
+
 class VisualizationConfig(ConfigModel):
     """Настройки диагностической визуализации изображения."""
 
