@@ -1,10 +1,14 @@
 from __future__ import annotations
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Iterator
 from pathlib import Path
 from threading import RLock
 
-from sabg.batch_processing import DiagnosticsMode, ImageTaskOutcome
+from sabg.batch_processing import (
+    DiagnosticsMode,
+    ImageAnalysisTask,
+    ImageTaskOutcome,
+)
 from sabg.config.app import AppConfig
 from sabg.image_analysis import ImageAnalysisResult, ImageInput
 
@@ -18,7 +22,11 @@ _service_lock = RLock()
 def configure(
     config: AppConfig | str | Path | None = None,
 ) -> AnalysisService:
-    """Создаёт и запоминает сервис для функционального API."""
+    """
+    Создаёт и запоминает сервис для функционального API.
+
+    Можно передать уже собранный AppConfig или путь к YAML-конфигу.
+    """
     from sabg.bootstrap import build_application
     from sabg.config.loader import load_app_config
 
@@ -50,14 +58,10 @@ def analyze_image(
     image: ImageInput,
     *,
     include_diagnostic: bool | None = None,
-    export: bool | None = None,
-    output_directory: str | Path | None = None,
 ) -> ImageAnalysisResult:
     return get_service().analyze_image(
         image,
         include_diagnostic=include_diagnostic,
-        export=export,
-        output_directory=output_directory,
     )
 
 
@@ -65,70 +69,38 @@ def analyze_image_path(
     path: str | Path,
     *,
     include_diagnostic: bool | None = None,
-    export: bool | None = None,
-    output_directory: str | Path | None = None,
 ) -> ImageAnalysisResult:
     return get_service().analyze_image_path(
         path,
         include_diagnostic=include_diagnostic,
-        export=export,
-        output_directory=output_directory,
     )
 
 
-def iter_images(
-    images: Iterable[ImageInput],
-    *,
-    include_diagnostic: bool | None = None,
-    export: bool | None = None,
-    output_directory: str | Path | None = None,
-) -> Iterator[ImageAnalysisResult]:
-    return get_service().iter_images(
-        images,
-        include_diagnostic=include_diagnostic,
-        export=export,
-        output_directory=output_directory,
-    )
-
-
-def iter_folder(
+def analyze_folder(
     folder_path: str | Path,
     *,
-    include_diagnostic: bool | None = None,
-    export: bool | None = None,
     output_directory: str | Path | None = None,
-) -> Iterator[ImageAnalysisResult]:
-    return get_service().iter_folder(
-        folder_path,
-        include_diagnostic=include_diagnostic,
-        export=export,
-        output_directory=output_directory,
-    )
-
-
-def iter_path(
-    path: str | Path,
-    *,
-    include_diagnostic: bool | None = None,
-    export: bool | None = None,
-    output_directory: str | Path | None = None,
-) -> Iterator[ImageAnalysisResult]:
-    return get_service().iter_path(
-        path,
-        include_diagnostic=include_diagnostic,
-        export=export,
-        output_directory=output_directory,
-    )
-
-
-def iter_batch_folder(
-    folder_path: str | Path,
-    *,
-    output_directory: str | Path,
     diagnostics_mode: DiagnosticsMode | None = None,
 ) -> Iterator[ImageTaskOutcome]:
-    return get_service().iter_batch_folder(
+    """Запускает batch-анализ папки через общий сервис."""
+    return get_service().analyze_folder(
         folder_path,
         output_directory=output_directory,
         diagnostics_mode=diagnostics_mode,
+    )
+
+
+def analyze_tasks(
+    tasks: tuple[ImageAnalysisTask, ...],
+    *,
+    output_directory: str | Path | None = None,
+    diagnostics_mode: DiagnosticsMode | None = None,
+    source_path: str | Path | None = None,
+) -> Iterator[ImageTaskOutcome]:
+    """Запускает batch-анализ готового набора задач."""
+    return get_service().analyze_tasks(
+        tasks,
+        output_directory=output_directory,
+        diagnostics_mode=diagnostics_mode,
+        source_path=source_path,
     )

@@ -1,14 +1,31 @@
+# Базовый конфиг SABG.
+#
+# Чаще всего пользователь меняет только:
+# - runtime.device
+# - postprocessing.minimum_confidence
+# - batch_processing.output_directory
+# - batch_processing.output_formats
+# - batch_processing.diagnostics_mode
+
 runtime:
+  # Где запускать модель: cuda для GPU NVIDIA, cpu для запуска без GPU.
   device: cuda
 
 model:
   weights:
+    # Hugging Face репозиторий, откуда загружаются веса модели.
     repository_id: Neki419/sabg
+
+    # Файл весов внутри repository_id.
     filename: maskrcnn_weights.pth
 
   architecture:
+    # Количество классов Mask R-CNN вместе с фоном.
+    # Для текущих весов менять не нужно.
     num_classes: 2
 
+    # Размеры anchor-ов на уровнях feature pyramid.
+    # Должны совпадать с архитектурой, на которой обучались веса.
     anchor_sizes:
       - [32]
       - [64]
@@ -16,6 +33,7 @@ model:
       - [256]
       - [512]
 
+    # Отношения сторон anchor-ов. Для текущих весов менять не нужно.
     anchor_aspect_ratios:
       - 0.25
       - 0.5
@@ -23,49 +41,90 @@ model:
       - 2.0
       - 4.0
 
+    # Размер внутренних слоёв mask-head. Для текущих весов менять не нужно.
     mask_hidden_channels:
       - 256
       - 256
       - 256
       - 256
 
+    # Dilation в mask-head. Для текущих весов менять не нужно.
     mask_dilation: 1
 
 postprocessing:
+  # Минимальная уверенность модели, чтобы оставить найденный объект.
   minimum_confidence: 0.7
+
+  # Порог перевода вероятностной маски в бинарную.
   mask_probability_threshold: 0.5
+
+  # Сколько пикселей убрать от края маски перед анализом цвета.
+  # Уменьшает влияние границы клетки и ошибок сегментации.
   erosion_radius_px: 3
+
+  # Минимальная площадь клетки после erosion. Маленькие маски отбрасываются.
+  # В YAML null отключает фильтрацию по площади.
   minimum_area_px: 200
+
+  # Удалять маски, состоящие из нескольких несвязанных островков.
   remove_disconnected_masks: true
+
+  # Связность для проверки островков: 1 = стороны, 2 = стороны + диагонали.
   component_connectivity: 2
+
+  # Удалять клетки, которые касаются края изображения.
   remove_border_touching_masks: false
 
 background:
+  # Ближайшая граница локального фонового кольца вокруг клетки.
   inner_radius_px: 10
+
+  # Дальняя граница локального фонового кольца вокруг клетки.
   outer_radius_px: 40
+
+  # Дополнительная зона вокруг всех клеток, исключаемая из фона.
   cell_exclusion_buffer_px: 2
+
+  # Минимум пикселей фона, чтобы фон считался доступным.
   minimum_pixel_count: 200
+
+  # Минимальная доля фонового кольца после исключения соседних клеток.
   minimum_coverage_ratio: 0.25
 
 analysis:
   pixel_score:
+    # Hue-диапазон сине-зелёного X-Gal сигнала в градусах HSV.
     hue_min_deg: 100.0
     hue_max_deg: 240.0
+
+    # Плавный переход за границами hue_min/hue_max, чтобы не было жёсткого
+    # обрыва оценки около края цветового диапазона.
     hue_transition_margin_deg: 25.0
 
+    # Насыщенность ниже этого значения получает нулевой вклад.
     saturation_minimum: 0.15
+
+    # Насыщенность с этого значения получает полный вклад.
     saturation_full_score: 0.60
 
+    # Слишком тёмные пиксели ниже этого значения получают нулевой вклад.
     value_minimum: 0.08
+
+    # Яркость с этого значения получает полный вклад.
     value_full_score: 0.70
 
   dominance:
+    # PixelScore, начиная с которого пиксель считается положительным.
     positive_pixel_threshold: 0.25
+
+    # Малое число для устойчивой нормализации относительно фона.
     normalization_epsilon: 1.0e-6
 
 batch_processing:
+  # Искать изображения во вложенных папках.
   recursive: false
 
+  # Расширения файлов, которые считаются изображениями.
   allowed_extensions:
     - .png
     - .jpg
@@ -74,39 +133,94 @@ batch_processing:
     - .tiff
     - .bmp
 
+  # Если одна картинка упала, записать failed и продолжить остальные.
   continue_on_error: true
+
+  # При повторном запуске пропускать task_id, уже записанные как completed.
   skip_completed: true
+
+  # Что делать, если выходные файлы уже существуют:
+  # error = остановиться, overwrite = перезаписать при skip_completed=false.
+  existing_file_policy: error
+
+  # Папка вывода по умолчанию для analyze_folder/analyze_tasks.
+  # Её можно переопределить аргументом output_directory в коде/ноутбуке.
+  output_directory: ./output
+
+  # Какие численные форматы сохранять. Можно оставить один или оба:
+  # - jsonl: results.jsonl, одна JSON-строка на картинку.
+  # - csv: tasks.csv, images.csv, cells.csv.
+  output_formats:
+    - jsonl
+    - csv
+
+  # Режим диагностики:
+  # none = не строить диагностику;
+  # board = сохранить одну итоговую доску 2x2 на картинку;
+  # full = сохранить доску и все отдельные панели.
   diagnostics_mode: none
-  results_filename: results.jsonl
+
+  # Формат файлов диагностики: png или tiff.
+  diagnostic_image_format: png
+
+  # Имена файлов численного вывода внутри output_directory.
+  results_jsonl_filename: results.jsonl
+  tasks_csv_filename: tasks.csv
+  images_csv_filename: images.csv
+  cells_csv_filename: cells.csv
+
+  # Папка диагностических изображений внутри output_directory.
   diagnostics_directory_name: diagnostics
 
 diagnostics:
+  # Дефолт для одиночного analyze_image/analyze_image_path.
+  # Batch-диагностика управляется batch_processing.diagnostics_mode.
   enabled: false
 
-export:
-  enabled: false
-  root_directory: ./output
-  group_by_source_folder: true
-  existing_file_policy: error
+visualization:
+  # Прозрачность цветной заливки масок на диагностических панелях.
+  overlay_alpha: 0.35
 
-  numerical:
-    formats:
-      - json
-      - csv
+  # Толщина контуров масок.
+  contour_thickness_px: 2
 
-  diagnostics:
-    enabled: false
-    image_format: png
-    save_board: true
-    save_detection_panel: false
-    save_analysis_regions_panel: false
-    save_pixel_score_panel: false
-    save_relative_dominance_panel: false
+  # Размер и толщина подписей клеток.
+  font_scale: 0.65
+  font_thickness_px: 1
+
+  # Рисовать id клеток на диагностике.
+  draw_cell_ids: true
+
+  # Добавлять confidence модели к подписи клетки.
+  draw_confidence: false
+
+  # Добавлять relative_dominance к подписи клетки.
+  draw_relative_dominance: false
+
+  # Максимальный размер стороны одной панели перед сборкой board.
+  maximum_panel_side_px: 900
+
+  # Высота заголовка каждой панели в board.
+  title_height_px: 40
+
+  # Расстояние между панелями в board.
+  board_gap_px: 8
 
 logging:
+  # Минимальный уровень логов: DEBUG, INFO, WARNING, ERROR.
   level: INFO
+
+  # Формат логов: console для человека, json для машинной обработки.
   format: console
+
+  # Логировать статистику этапов: inference, postprocessing, background.
   log_stage_statistics: true
+
+  # Логировать итог по каждому изображению.
   log_image_statistics: true
+
+  # Если анализ одной картинки дольше порога, будет warning.
   slow_image_threshold_ms: 5000.0
+
+  # Ограничение на число элементов в длинных лог-полях.
   maximum_logged_items: 20

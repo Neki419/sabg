@@ -8,7 +8,6 @@ from sabg.application import AnalysisService
 from sabg.background import LocalBackgroundBuilder
 from sabg.batch_processing import BatchAnalysisRunner
 from sabg.config.app import AppConfig
-from sabg.export import ResultExporter
 from sabg.image_analysis import (
     ImageAnalysisPipeline,
     ImageDiagnosticRenderer,
@@ -25,7 +24,12 @@ from sabg.postprocessing import DetectionPostprocessor
 def build_application(
     config: AppConfig,
 ) -> AnalysisService:
-    """Собирает полностью настроенное приложение SABG."""
+    """
+    Собирает полностью настроенное приложение SABG.
+
+    Здесь создаются тяжёлые зависимости: модель, анализаторы и runner-ы.
+    Остальной код получает уже готовый AnalysisService.
+    """
     configure_logging(config.logging)
     logger = logging.getLogger(__name__)
 
@@ -57,8 +61,6 @@ def build_application(
         config.analysis
     )
 
-    result_exporter = ResultExporter(config.export)
-
     diagnostic_renderer = ImageDiagnosticRenderer(
         config.visualization
     )
@@ -73,18 +75,14 @@ def build_application(
         logging_config=config.logging,
     )
 
+    # Batch runner переиспользует тот же pipeline одной картинки.
     batch_runner = BatchAnalysisRunner(
         image_pipeline=image_pipeline,
         config=config.batch_processing,
-        existing_file_policy=config.export.existing_file_policy,
-        diagnostic_image_format=(
-            config.export.diagnostics.image_format
-        ),
     )
 
     service = AnalysisService(
         image_pipeline=image_pipeline,
-        result_exporter=result_exporter,
         batch_runner=batch_runner,
         diagnostic_enabled=config.diagnostics.enabled,
     )

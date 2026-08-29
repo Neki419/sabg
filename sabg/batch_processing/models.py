@@ -7,15 +7,29 @@ from pathlib import Path
 
 @dataclass(frozen=True)
 class ImageAnalysisTask:
-    """Задание анализа одного файла изображения."""
+    """
+    Задание анализа одного файла изображения.
 
+    task_id должен быть стабильным между запусками: по нему работает
+    skip_completed и связываются строки results.jsonl с исходными файлами.
+    """
+
+    # Стабильный идентификатор, обычно путь относительно корневой папки.
     task_id: str
+
+    # Абсолютный или рабочий путь к файлу, который надо прочитать.
     image_path: Path
+
+    # Путь относительно batch-корня; используется для task_id и имён файлов.
     relative_path: Path
+
+    # Первая подпапка под корнем. Например, линия/чашка/группа.
     group_id: str | None = None
 
 
 class TaskStatus(StrEnum):
+    """Итог обработки одного задания."""
+
     COMPLETED = "completed"
     FAILED = "failed"
     SKIPPED = "skipped"
@@ -23,7 +37,12 @@ class TaskStatus(StrEnum):
 
 @dataclass(frozen=True)
 class ImageTaskOutcome:
-    """Лёгкий результат выполнения одного задания."""
+    """
+    Лёгкий результат выполнения одного задания.
+
+    Outcome не содержит маски, изображения и диагностику, чтобы внешний код
+    мог безопасно итерироваться по тысячам результатов.
+    """
 
     task: ImageAnalysisTask
     status: TaskStatus

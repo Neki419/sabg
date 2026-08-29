@@ -1,6 +1,10 @@
 """Последовательная обработка набора изображений."""
 
-from .config import BatchProcessingConfig, DiagnosticsMode
+from .config import (
+    BatchProcessingConfig,
+    BatchResultFormat,
+    DiagnosticsMode,
+)
 from .errors import (
     BatchProcessingError,
     ImageFolderNotFoundError,
@@ -15,6 +19,7 @@ __all__ = [
     "BatchAnalysisRunner",
     "BatchProcessingError",
     "BatchProcessingConfig",
+    "BatchResultFormat",
     "BatchResultWriter",
     "DiagnosticsMode",
     "ImageAnalysisTask",

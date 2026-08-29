@@ -39,7 +39,12 @@ from .preprocessing import prepare_model_input
 
 
 class ImageAnalysisPipeline:
-    """Выполняет полный анализ одного изображения."""
+    """
+    Выполняет полный анализ одного изображения.
+
+    Pipeline не знает про папки, batch-запуски и запись результатов:
+    это ответственность верхних слоёв.
+    """
 
     def __init__(
         self,
@@ -80,6 +85,12 @@ class ImageAnalysisPipeline:
         *,
         include_diagnostic: bool,
     ) -> ImageAnalysisResult:
+        """
+        Выполняет этапы анализа в фиксированном порядке.
+
+        timings_ms заполняется по мере прохождения этапов и затем попадает
+        в лог завершения изображения.
+        """
         timings_ms: dict[str, float] = {}
 
         log_event(
@@ -209,6 +220,7 @@ class ImageAnalysisPipeline:
         score_map: PixelScoreMap,
         timings_ms: dict[str, float],
     ) -> tuple[tuple[AnalyzedCell, ...], dict[str, object]]:
+        """Строит локальный фон и считает цветовые метрики клеток."""
         with timed_stage(timings_ms, "background"):
             background_results = self._background_builder.build(
                 detection_result.cells
@@ -273,6 +285,7 @@ class ImageAnalysisPipeline:
         include_diagnostic: bool,
         timings_ms: dict[str, float],
     ) -> ImageAnalysisResult:
+        """Добавляет диагностическую визуализацию, если она запрошена."""
         if not include_diagnostic:
             return result
 

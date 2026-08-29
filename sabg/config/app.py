@@ -5,7 +5,6 @@ from pydantic import Field
 from sabg.analysis.config import CellColorAnalysisConfig
 from sabg.background.config import LocalBackgroundConfig
 from sabg.batch_processing.config import BatchProcessingConfig
-from sabg.export.config import ExportConfig
 from sabg.image_analysis.diagnostic.config import (
     DiagnosticsConfig,
     VisualizationConfig,
@@ -55,9 +54,6 @@ class AppConfig(ConfigModel):
     )
     diagnostics: DiagnosticsConfig = Field(
         default_factory=DiagnosticsConfig
-    )
-    export: ExportConfig = Field(
-        default_factory=ExportConfig
     )
     logging: LoggingConfig = Field(
         default_factory=LoggingConfig

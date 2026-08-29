@@ -17,7 +17,12 @@ def load_image_file(
     *,
     image_id: str | None = None,
 ) -> ImageInput:
-    """Загружает файл как RGB uint8 ImageInput."""
+    """
+    Загружает файл как RGB uint8 ImageInput.
+
+    OpenCV читает цветные изображения как BGR, поэтому перед анализом
+    каналы явно переводятся в RGB.
+    """
     image_path = Path(path)
     logger = logging.getLogger(__name__)
 
@@ -43,6 +48,7 @@ def load_image_file(
     )
 
     image = ImageInput(
+        # image_id нужен для связи результата с задачей и именами файлов.
         image_id=image_id or image_path.name,
         pixels_rgb=np.ascontiguousarray(image_rgb),
     )

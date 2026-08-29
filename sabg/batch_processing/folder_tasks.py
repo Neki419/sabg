@@ -12,7 +12,12 @@ def collect_folder_tasks(
     root: str | Path,
     config: BatchProcessingConfig,
 ) -> tuple[ImageAnalysisTask, ...]:
-    """Собирает задания из папки и её подпапок."""
+    """
+    Собирает задания из папки и её подпапок.
+
+    Для текущего сценария проекта список задач можно держать в памяти:
+    это только пути к файлам, не сами изображения.
+    """
     root_path = Path(root)
 
     if not root_path.is_dir():
@@ -44,6 +49,7 @@ def _iter_image_paths(
     root: Path,
     config: BatchProcessingConfig,
 ) -> Iterator[Path]:
+    """Возвращает только файлы с разрешёнными расширениями."""
     candidates = (
         root.rglob("*")
         if config.recursive
@@ -64,6 +70,7 @@ def _build_task(
     image_path: Path,
     root_path: Path,
 ) -> ImageAnalysisTask:
+    """Создаёт стабильное задание из найденного файла."""
     relative_path = image_path.relative_to(root_path)
     group_id = (
         relative_path.parts[0]

@@ -7,7 +7,6 @@ from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
-from sabg.export.config import DiagnosticImageFormat, ExistingFilePolicy
 from sabg.image_analysis import ImageAnalysisPipeline
 from sabg.image_io import load_image_file
 from sabg.observability.context import logging_context
@@ -20,33 +19,31 @@ from .writer import BatchResultWriter
 
 
 class BatchAnalysisRunner:
-    """Последовательно анализирует набор изображений."""
+    """
+    Последовательно анализирует набор изображений.
+
+    Runner отвечает за порядок выполнения: взять task, загрузить файл,
+    вызвать ImageAnalysisPipeline, записать результат, вернуть outcome.
+    """
 
     def __init__(
         self,
         *,
         image_pipeline: ImageAnalysisPipeline,
         config: BatchProcessingConfig,
-        existing_file_policy: ExistingFilePolicy,
-        diagnostic_image_format: DiagnosticImageFormat,
     ) -> None:
         self._image_pipeline = image_pipeline
         self._config = config
-        self._existing_file_policy = existing_file_policy
-        self._diagnostic_image_format = diagnostic_image_format
         self._logger = logging.getLogger(__name__)
-
-    @property
-    def config(self) -> BatchProcessingConfig:
-        return self._config
 
     def run_folder(
         self,
         root: str | Path,
         *,
-        output_directory: str | Path,
+        output_directory: str | Path | None = None,
         diagnostics_mode: DiagnosticsMode | None = None,
     ) -> Iterator[ImageTaskOutcome]:
+        """Собирает задачи из папки и запускает их как один batch."""
         tasks = collect_folder_tasks(root, self._config)
         yield from self.run(
             tasks,
@@ -59,12 +56,19 @@ class BatchAnalysisRunner:
         self,
         tasks: Iterable[ImageAnalysisTask],
         *,
-        output_directory: str | Path,
+        output_directory: str | Path | None = None,
         diagnostics_mode: DiagnosticsMode | None = None,
         source_path: Path | None = None,
     ) -> Iterator[ImageTaskOutcome]:
+        """
+        Выполняет готовый набор задач.
+
+        Метод возвращает outcomes потоком, но сами тяжёлые данные
+        сохраняются на диск через BatchResultWriter.
+        """
         run_id = str(uuid4())
         task_list = tuple(tasks)
+        output_path = self._resolve_output_directory(output_directory)
         mode = diagnostics_mode or self._config.diagnostics_mode
         started_at = perf_counter()
 
@@ -78,14 +82,14 @@ class BatchAnalysisRunner:
                 logging.INFO,
                 "batch.run.started",
                 task_count=len(task_list),
-                output_directory=Path(output_directory),
+                output_directory=output_path,
                 diagnostics_mode=mode.value,
             )
 
             stats = _BatchRunStats()
 
             with self._open_writer(
-                output_directory=output_directory,
+                output_directory=output_path,
                 diagnostics_mode=mode,
             ) as writer:
                 completed_task_ids = self._load_completed_task_ids(writer)
@@ -108,8 +112,19 @@ class BatchAnalysisRunner:
                 completed_count=stats.completed_count,
                 failed_count=stats.failed_count,
                 skipped_count=stats.skipped_count,
-                output_directory=Path(output_directory),
+                output_directory=output_path,
             )
+
+    def _resolve_output_directory(
+        self,
+        output_directory: str | Path | None,
+    ) -> Path:
+        """Возвращает явную папку вывода или дефолт из batch-конфига."""
+        return Path(
+            output_directory
+            if output_directory is not None
+            else self._config.output_directory
+        )
 
     def _open_writer(
         self,
@@ -117,6 +132,7 @@ class BatchAnalysisRunner:
         output_directory: str | Path,
         diagnostics_mode: DiagnosticsMode,
     ) -> BatchResultWriter:
+        """Создаёт writer с фактическим режимом диагностики для запуска."""
         writer_config = self._config.model_copy(
             update={"diagnostics_mode": diagnostics_mode}
         )
@@ -124,14 +140,13 @@ class BatchAnalysisRunner:
         return BatchResultWriter(
             output_directory=output_directory,
             config=writer_config,
-            existing_file_policy=self._existing_file_policy,
-            diagnostic_image_format=self._diagnostic_image_format,
         )
 
     def _load_completed_task_ids(
         self,
         writer: BatchResultWriter,
     ) -> set[str]:
+        """Читает уже обработанные task_id для resume-режима."""
         if not self._config.skip_completed:
             return set()
 
@@ -145,6 +160,7 @@ class BatchAnalysisRunner:
         diagnostics_mode: DiagnosticsMode,
         completed_task_ids: set[str],
     ) -> ImageTaskOutcome:
+        """Пропускает completed-задачи или запускает анализ файла."""
         if task.task_id in completed_task_ids:
             return ImageTaskOutcome.skipped(task)
 
@@ -161,6 +177,7 @@ class BatchAnalysisRunner:
         writer: BatchResultWriter,
         diagnostics_mode: DiagnosticsMode,
     ) -> ImageTaskOutcome:
+        """Загружает, анализирует и записывает один файл изображения."""
         started_at = perf_counter()
 
         with logging_context(image_id=task.task_id):
@@ -175,13 +192,23 @@ class BatchAnalysisRunner:
                         diagnostics_mode is not DiagnosticsMode.NONE
                     ),
                 )
-                writer.write_completed(task=task, result=result)
+                duration_seconds = perf_counter() - started_at
+                writer.write_completed(
+                    task=task,
+                    result=result,
+                    duration_seconds=duration_seconds,
+                )
                 return ImageTaskOutcome.completed(
                     task,
-                    duration_seconds=perf_counter() - started_at,
+                    duration_seconds=duration_seconds,
                 )
             except Exception as error:
-                writer.write_failed(task=task, error=error)
+                duration_seconds = perf_counter() - started_at
+                writer.write_failed(
+                    task=task,
+                    error=error,
+                    duration_seconds=duration_seconds,
+                )
 
                 if not self._config.continue_on_error:
                     raise
@@ -197,7 +224,7 @@ class BatchAnalysisRunner:
 
                 return ImageTaskOutcome.failed(
                     task,
-                    duration_seconds=perf_counter() - started_at,
+                    duration_seconds=duration_seconds,
                     error=error,
                 )
 
@@ -208,6 +235,8 @@ def _elapsed_ms(started_at: float) -> float:
 
 @dataclass
 class _BatchRunStats:
+    """Счётчики для итогового лога batch-запуска."""
+
     completed_count: int = 0
     failed_count: int = 0
     skipped_count: int = 0
