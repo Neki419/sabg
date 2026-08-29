@@ -1,17 +1,11 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
 from pathlib import Path
 
 from .config import BatchProcessingConfig
+from .errors import ImageFolderNotFoundError, NoImagesFoundError
 from .models import ImageAnalysisTask
-
-
-class ImageFolderNotFoundError(RuntimeError):
-    """Папка с изображениями не найдена."""
-
-
-class NoImagesFoundError(RuntimeError):
-    """Папка не содержит поддерживаемых изображений."""
 
 
 def collect_folder_tasks(
@@ -26,21 +20,9 @@ def collect_folder_tasks(
             f"Папка изображений не найдена: {root_path}."
         )
 
-    candidates = (
-        root_path.rglob("*")
-        if config.recursive
-        else root_path.iterdir()
-    )
-
     image_paths = tuple(
         sorted(
-            path
-            for path in candidates
-            if (
-                path.is_file()
-                and path.suffix.lower()
-                in config.allowed_extensions
-            )
+            _iter_image_paths(root_path, config)
         )
     )
 
@@ -56,6 +38,25 @@ def collect_folder_tasks(
         )
         for image_path in image_paths
     )
+
+
+def _iter_image_paths(
+    root: Path,
+    config: BatchProcessingConfig,
+) -> Iterator[Path]:
+    candidates = (
+        root.rglob("*")
+        if config.recursive
+        else root.iterdir()
+    )
+
+    for path in candidates:
+        if (
+            path.is_file()
+            and path.suffix.lower()
+            in config.allowed_extensions
+        ):
+            yield path
 
 
 def _build_task(

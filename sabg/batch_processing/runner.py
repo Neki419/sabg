@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Iterable, Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
@@ -14,7 +15,7 @@ from sabg.observability.events import log_event
 
 from .config import BatchProcessingConfig, DiagnosticsMode
 from .folder_tasks import collect_folder_tasks
-from .models import ImageAnalysisTask, ImageTaskOutcome
+from .models import ImageAnalysisTask, ImageTaskOutcome, TaskStatus
 from .writer import BatchResultWriter
 
 
@@ -65,9 +66,7 @@ class BatchAnalysisRunner:
         run_id = str(uuid4())
         task_list = tuple(tasks)
         mode = diagnostics_mode or self._config.diagnostics_mode
-        writer_config = self._config.model_copy(
-            update={"diagnostics_mode": mode}
-        )
+        started_at = perf_counter()
 
         with logging_context(
             run_id=run_id,
@@ -83,55 +82,77 @@ class BatchAnalysisRunner:
                 diagnostics_mode=mode.value,
             )
 
-            writer = BatchResultWriter(
+            stats = _BatchRunStats()
+
+            with self._open_writer(
                 output_directory=output_directory,
-                config=writer_config,
-                existing_file_policy=self._existing_file_policy,
-                diagnostic_image_format=self._diagnostic_image_format,
-            )
-
-            with writer:
-                completed_task_ids = (
-                    writer.load_completed_task_ids()
-                    if self._config.skip_completed
-                    else set()
-                )
-
-                completed_count = 0
-                failed_count = 0
-                skipped_count = 0
-                started_at = perf_counter()
-
+                diagnostics_mode=mode,
+            ) as writer:
+                completed_task_ids = self._load_completed_task_ids(writer)
                 for task in task_list:
-                    if task.task_id in completed_task_ids:
-                        skipped_count += 1
-                        yield ImageTaskOutcome.skipped(task)
-                        continue
-
-                    outcome = self._run_one(
+                    outcome = self._process_task(
                         task,
                         writer=writer,
                         diagnostics_mode=mode,
+                        completed_task_ids=completed_task_ids,
                     )
-
-                    if outcome.error is None:
-                        completed_count += 1
-                    else:
-                        failed_count += 1
-
+                    stats.add(outcome)
                     yield outcome
 
-                log_event(
-                    self._logger,
-                    logging.INFO,
-                    "batch.run.completed",
-                    duration_ms=_elapsed_ms(started_at),
-                    task_count=len(task_list),
-                    completed_count=completed_count,
-                    failed_count=failed_count,
-                    skipped_count=skipped_count,
-                    output_directory=Path(output_directory),
-                )
+            log_event(
+                self._logger,
+                logging.INFO,
+                "batch.run.completed",
+                duration_ms=_elapsed_ms(started_at),
+                task_count=len(task_list),
+                completed_count=stats.completed_count,
+                failed_count=stats.failed_count,
+                skipped_count=stats.skipped_count,
+                output_directory=Path(output_directory),
+            )
+
+    def _open_writer(
+        self,
+        *,
+        output_directory: str | Path,
+        diagnostics_mode: DiagnosticsMode,
+    ) -> BatchResultWriter:
+        writer_config = self._config.model_copy(
+            update={"diagnostics_mode": diagnostics_mode}
+        )
+
+        return BatchResultWriter(
+            output_directory=output_directory,
+            config=writer_config,
+            existing_file_policy=self._existing_file_policy,
+            diagnostic_image_format=self._diagnostic_image_format,
+        )
+
+    def _load_completed_task_ids(
+        self,
+        writer: BatchResultWriter,
+    ) -> set[str]:
+        if not self._config.skip_completed:
+            return set()
+
+        return writer.load_completed_task_ids()
+
+    def _process_task(
+        self,
+        task: ImageAnalysisTask,
+        *,
+        writer: BatchResultWriter,
+        diagnostics_mode: DiagnosticsMode,
+        completed_task_ids: set[str],
+    ) -> ImageTaskOutcome:
+        if task.task_id in completed_task_ids:
+            return ImageTaskOutcome.skipped(task)
+
+        return self._run_one(
+            task,
+            writer=writer,
+            diagnostics_mode=diagnostics_mode,
+        )
 
     def _run_one(
         self,
@@ -183,3 +204,18 @@ class BatchAnalysisRunner:
 
 def _elapsed_ms(started_at: float) -> float:
     return round((perf_counter() - started_at) * 1000.0, 3)
+
+
+@dataclass
+class _BatchRunStats:
+    completed_count: int = 0
+    failed_count: int = 0
+    skipped_count: int = 0
+
+    def add(self, outcome: ImageTaskOutcome) -> None:
+        if outcome.status is TaskStatus.COMPLETED:
+            self.completed_count += 1
+        elif outcome.status is TaskStatus.FAILED:
+            self.failed_count += 1
+        elif outcome.status is TaskStatus.SKIPPED:
+            self.skipped_count += 1

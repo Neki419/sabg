@@ -3,7 +3,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Iterator
 from contextlib import nullcontext
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
@@ -181,23 +181,13 @@ class AnalysisService:
     ) -> Iterator[ImageAnalysisResult]:
         run_id = str(uuid4())
         started_at = perf_counter()
-        image_count = 0
-        empty_image_count = 0
-        cell_count = 0
-        return_diagnostic = self._resolve_option(
-            include_diagnostic,
-            default=self._diagnostic_enabled,
-        )
-        export_enabled = self._resolve_option(
-            export,
-            default=self._result_exporter.config.enabled,
-        )
-        build_diagnostic = return_diagnostic or (
-            export_enabled
-            and self._result_exporter.config.diagnostics.enabled
+        stats = _AnalysisRunStats()
+        options = self._build_run_options(
+            include_diagnostic=include_diagnostic,
+            export=export,
         )
         export_context = self._export_context(
-            enabled=export_enabled,
+            enabled=options.export_enabled,
             run_id=run_id,
             source_type=source_type,
             source_path=source_path,
@@ -219,12 +209,12 @@ class AnalysisService:
                 self._logger,
                 logging.INFO,
                 "analysis.run.started",
-                diagnostic_enabled=return_diagnostic,
+                diagnostic_enabled=options.return_diagnostic,
                 diagnostic_export_enabled=(
-                    export_enabled
+                    options.export_enabled
                     and self._result_exporter.config.diagnostics.enabled
                 ),
-                export_enabled=export_enabled,
+                export_enabled=options.export_enabled,
                 output_directory=planned_output_directory,
             )
 
@@ -232,25 +222,14 @@ class AnalysisService:
             try:
                 with export_context as export_session:
                     for image in images:
-                        result = self._image_pipeline.run(
+                        result = self._analyze_image_for_run(
                             image,
-                            include_diagnostic=build_diagnostic,
+                            options=options,
+                            export_session=export_session,
                         )
 
-                        if export_session is not None:
-                            export_session.write(result)
-
-                        image_count += 1
-                        empty_image_count += int(result.is_empty)
-                        cell_count += result.cell_count
-
-                        if (
-                            not return_diagnostic
-                            and result.diagnostic is not None
-                        ):
-                            result = replace(result, diagnostic=None)
-
-                        yield result
+                        stats.add(result)
+                        yield self._result_for_caller(result, options)
 
                     completed_session = export_session
 
@@ -259,9 +238,9 @@ class AnalysisService:
                     logging.INFO,
                     "analysis.run.completed",
                     duration_ms=self._elapsed_ms(started_at),
-                    image_count=image_count,
-                    empty_image_count=empty_image_count,
-                    cell_count=cell_count,
+                    image_count=stats.image_count,
+                    empty_image_count=stats.empty_image_count,
+                    cell_count=stats.cell_count,
                     exported_files=(
                         len(completed_session.numerical_paths)
                         + len(completed_session.diagnostic_paths)
@@ -275,12 +254,64 @@ class AnalysisService:
                     logging.ERROR,
                     "analysis.run.failed",
                     duration_ms=self._elapsed_ms(started_at),
-                    processed_image_count=image_count,
-                    empty_image_count=empty_image_count,
-                    cell_count=cell_count,
+                    processed_image_count=stats.image_count,
+                    empty_image_count=stats.empty_image_count,
+                    cell_count=stats.cell_count,
                     exc_info=True,
                 )
                 raise
+
+    def _build_run_options(
+        self,
+        *,
+        include_diagnostic: bool | None,
+        export: bool | None,
+    ) -> _AnalysisRunOptions:
+        return_diagnostic = self._resolve_option(
+            include_diagnostic,
+            default=self._diagnostic_enabled,
+        )
+        export_enabled = self._resolve_option(
+            export,
+            default=self._result_exporter.config.enabled,
+        )
+        export_diagnostic = (
+            export_enabled
+            and self._result_exporter.config.diagnostics.enabled
+        )
+
+        return _AnalysisRunOptions(
+            return_diagnostic=return_diagnostic,
+            export_enabled=export_enabled,
+            build_diagnostic=return_diagnostic or export_diagnostic,
+        )
+
+    def _analyze_image_for_run(
+        self,
+        image: ImageInput,
+        *,
+        options: _AnalysisRunOptions,
+        export_session: ExportSession | None,
+    ) -> ImageAnalysisResult:
+        result = self._image_pipeline.run(
+            image,
+            include_diagnostic=options.build_diagnostic,
+        )
+
+        if export_session is not None:
+            export_session.write(result)
+
+        return result
+
+    @staticmethod
+    def _result_for_caller(
+        result: ImageAnalysisResult,
+        options: _AnalysisRunOptions,
+    ) -> ImageAnalysisResult:
+        if options.return_diagnostic or result.diagnostic is None:
+            return result
+
+        return replace(result, diagnostic=None)
 
     def _export_context(
         self,
@@ -318,3 +349,22 @@ class AnalysisService:
     @staticmethod
     def _elapsed_ms(started_at: float) -> float:
         return round((perf_counter() - started_at) * 1000.0, 3)
+
+
+@dataclass(frozen=True)
+class _AnalysisRunOptions:
+    return_diagnostic: bool
+    export_enabled: bool
+    build_diagnostic: bool
+
+
+@dataclass
+class _AnalysisRunStats:
+    image_count: int = 0
+    empty_image_count: int = 0
+    cell_count: int = 0
+
+    def add(self, result: ImageAnalysisResult) -> None:
+        self.image_count += 1
+        self.empty_image_count += int(result.is_empty)
+        self.cell_count += result.cell_count

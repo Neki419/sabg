@@ -6,9 +6,10 @@ from types import TracebackType
 from typing import IO, Any
 
 from sabg.export.config import DiagnosticImageFormat, ExistingFilePolicy
+from sabg.export.errors import OutputFileAlreadyExistsError
 from sabg.export.image_writer import write_rgb_image
 from sabg.export.serializers import serialize_result
-from sabg.image_analysis import ImageAnalysisResult
+from sabg.image_analysis import ImageAnalysisResult, ImageDiagnostic
 
 from .config import BatchProcessingConfig, DiagnosticsMode
 from .models import ImageAnalysisTask, TaskStatus
@@ -33,25 +34,8 @@ class BatchResultWriter:
 
     def __enter__(self) -> BatchResultWriter:
         self.output_directory.mkdir(parents=True, exist_ok=True)
-        results_path = self.results_path
-
-        if (
-            results_path.exists()
-            and self._existing_file_policy is ExistingFilePolicy.ERROR
-            and not self._config.skip_completed
-        ):
-            from sabg.export.errors import OutputFileAlreadyExistsError
-
-            raise OutputFileAlreadyExistsError(results_path)
-
-        if (
-            results_path.exists()
-            and self._existing_file_policy is ExistingFilePolicy.OVERWRITE
-            and not self._config.skip_completed
-        ):
-            results_path.unlink()
-
-        self._results_file = results_path.open(
+        self._prepare_results_file()
+        self._results_file = self.results_path.open(
             "a",
             encoding="utf-8",
         )
@@ -103,6 +87,21 @@ class BatchResultWriter:
     def results_path(self) -> Path:
         return self.output_directory / self._config.results_filename
 
+    def _prepare_results_file(self) -> None:
+        results_path = self.results_path
+
+        if not results_path.exists():
+            return
+
+        if self._config.skip_completed:
+            return
+
+        if self._existing_file_policy is ExistingFilePolicy.ERROR:
+            raise OutputFileAlreadyExistsError(results_path)
+
+        if self._existing_file_policy is ExistingFilePolicy.OVERWRITE:
+            results_path.unlink()
+
     def load_completed_task_ids(self) -> set[str]:
         if not self.results_path.is_file():
             return set()
@@ -141,16 +140,33 @@ class BatchResultWriter:
         stem = _safe_task_stem(task)
         extension = self._diagnostic_image_format.value
 
+        diagnostic = result.diagnostic
+
         if self._config.diagnostics_mode is DiagnosticsMode.BOARD:
+            path = directory / f"{stem}_diagnostic.{extension}"
             return (
                 write_rgb_image(
-                    result.diagnostic.board_rgb,
-                    directory / f"{stem}_diagnostic.{extension}",
+                    diagnostic.board_rgb,
+                    path,
                     existing_file_policy=self._existing_file_policy,
                 ),
             )
 
-        diagnostic = result.diagnostic
+        return self._write_full_diagnostic(
+            diagnostic=diagnostic,
+            directory=directory,
+            stem=stem,
+            extension=extension,
+        )
+
+    def _write_full_diagnostic(
+        self,
+        *,
+        diagnostic: ImageDiagnostic,
+        directory: Path,
+        stem: str,
+        extension: str,
+    ) -> tuple[Path, ...]:
         images = (
             ("diagnostic", diagnostic.board_rgb),
             ("detection", diagnostic.detection_overlay_rgb),

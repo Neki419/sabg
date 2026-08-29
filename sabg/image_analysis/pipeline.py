@@ -25,6 +25,7 @@ from sabg.observability.summaries import (
 from sabg.observability.timing import timed_stage
 from sabg.postprocessing import (
     CellDetection,
+    CellDetectionResult,
     DetectionPostprocessor,
 )
 
@@ -67,24 +68,13 @@ class ImageAnalysisPipeline:
         include_diagnostic: bool = False,
     ) -> ImageAnalysisResult:
         """Анализирует изображение и при необходимости строит диагностику."""
-        return self._calculate(
-            image,
-            include_diagnostic=include_diagnostic,
-        )
-
-    def _calculate(
-        self,
-        image: ImageInput,
-        *,
-        include_diagnostic: bool,
-    ) -> ImageAnalysisResult:
         with logging_context(image_id=image.image_id):
-            return self._calculate_with_logging(
+            return self._run_stages(
                 image,
                 include_diagnostic=include_diagnostic,
             )
 
-    def _calculate_with_logging(
+    def _run_stages(
         self,
         image: ImageInput,
         *,
@@ -163,87 +153,19 @@ class ImageAnalysisPipeline:
             )
 
             if detection_result.is_empty:
-                log_event(
-                    self._logger,
-                    logging.WARNING,
-                    "image.no_cells_detected",
-                    raw_detection_count=raw_summary[
-                        "raw_detection_count"
-                    ],
-                    rejected_by_reason=(
-                        detection_result
-                        .statistics
-                        .rejected_by_reason
-                    ),
-                )
-
-                result = ImageAnalysisResult(
-                    image_id=image.image_id,
-                    width_px=image.width_px,
-                    height_px=image.height_px,
-                    cells=(),
-                )
-
-                result = self._with_diagnostic(
-                    image=image,
-                    result=result,
-                    score_map=score_map,
-                    include_diagnostic=include_diagnostic,
-                    timings_ms=timings_ms,
-                )
-
-                self._log_image_completed(
-                    result=result,
-                    raw_summary=raw_summary,
-                    detection_summary=detection_summary,
-                    background_summary={},
-                    cell_summary=summarize_cells(()),
-                    timings_ms=timings_ms,
-                )
-
-                return result
-
-            with timed_stage(timings_ms, "background"):
-                background_results = self._background_builder.build(
-                    detection_result.cells
-                )
-
-            background_summary = summarize_background_results(
-                background_results
-            )
-
-            self._log_stage_event(
-                "background.completed",
-                duration_ms=timings_ms["background"],
-                **background_summary,
-            )
-
-            self._maybe_log_background_warning(
-                background_summary
-            )
-
-            backgrounds_by_cell_id = {
-                result.cell_id: result
-                for result in background_results
-            }
-
-            with timed_stage(timings_ms, "cell_analysis"):
-                analyzed_cells = tuple(
-                    self._analyze_cell(
+                analyzed_cells = ()
+                background_summary = {}
+                self._log_no_cells_detected(raw_summary, detection_result)
+            else:
+                analyzed_cells, background_summary = (
+                    self._analyze_detected_cells(
+                        detection_result=detection_result,
                         score_map=score_map,
-                        cell=cell,
-                        background_results=backgrounds_by_cell_id,
+                        timings_ms=timings_ms,
                     )
-                    for cell in detection_result.cells
                 )
 
             cell_summary = summarize_cells(analyzed_cells)
-
-            self._log_stage_event(
-                "cell_analysis.completed",
-                duration_ms=timings_ms["cell_analysis"],
-                **cell_summary,
-            )
 
             result = ImageAnalysisResult(
                 image_id=image.image_id,
@@ -279,6 +201,68 @@ class ImageAnalysisPipeline:
                 exc_info=True,
             )
             raise
+
+    def _analyze_detected_cells(
+        self,
+        *,
+        detection_result: CellDetectionResult,
+        score_map: PixelScoreMap,
+        timings_ms: dict[str, float],
+    ) -> tuple[tuple[AnalyzedCell, ...], dict[str, object]]:
+        with timed_stage(timings_ms, "background"):
+            background_results = self._background_builder.build(
+                detection_result.cells
+            )
+
+        background_summary = summarize_background_results(
+            background_results
+        )
+
+        self._log_stage_event(
+            "background.completed",
+            duration_ms=timings_ms["background"],
+            **background_summary,
+        )
+
+        self._maybe_log_background_warning(background_summary)
+
+        backgrounds_by_cell_id = {
+            result.cell_id: result
+            for result in background_results
+        }
+
+        with timed_stage(timings_ms, "cell_analysis"):
+            analyzed_cells = tuple(
+                self._analyze_cell(
+                    score_map=score_map,
+                    cell=cell,
+                    background_results=backgrounds_by_cell_id,
+                )
+                for cell in detection_result.cells
+            )
+
+        self._log_stage_event(
+            "cell_analysis.completed",
+            duration_ms=timings_ms["cell_analysis"],
+            **summarize_cells(analyzed_cells),
+        )
+
+        return analyzed_cells, background_summary
+
+    def _log_no_cells_detected(
+        self,
+        raw_summary: dict[str, object],
+        detection_result: CellDetectionResult,
+    ) -> None:
+        log_event(
+            self._logger,
+            logging.WARNING,
+            "image.no_cells_detected",
+            raw_detection_count=raw_summary["raw_detection_count"],
+            rejected_by_reason=(
+                detection_result.statistics.rejected_by_reason
+            ),
+        )
 
     def _with_diagnostic(
         self,
