@@ -6,13 +6,13 @@ from sabg.analysis.analyzer import CellColorAnalyzer
 from sabg.analysis.pixel_score import PixelScoreCalculator
 from sabg.application import AnalysisService
 from sabg.background import LocalBackgroundBuilder
+from sabg.batch_processing import BatchAnalysisRunner
 from sabg.config.app import AppConfig
 from sabg.export import ResultExporter
 from sabg.image_analysis import (
     ImageAnalysisPipeline,
     ImageDiagnosticRenderer,
 )
-from sabg.image_sources import FolderImageSource
 from sabg.model import CellSegmenter
 from sabg.observability import (
     configure_logging,
@@ -57,10 +57,6 @@ def build_application(
         config.analysis
     )
 
-    folder_source = FolderImageSource(
-        config.image_loading
-    )
-
     result_exporter = ResultExporter(config.export)
 
     diagnostic_renderer = ImageDiagnosticRenderer(
@@ -77,10 +73,19 @@ def build_application(
         logging_config=config.logging,
     )
 
+    batch_runner = BatchAnalysisRunner(
+        image_pipeline=image_pipeline,
+        config=config.batch_processing,
+        existing_file_policy=config.export.existing_file_policy,
+        diagnostic_image_format=(
+            config.export.diagnostics.image_format
+        ),
+    )
+
     service = AnalysisService(
         image_pipeline=image_pipeline,
-        folder_source=folder_source,
         result_exporter=result_exporter,
+        batch_runner=batch_runner,
         diagnostic_enabled=config.diagnostics.enabled,
     )
 

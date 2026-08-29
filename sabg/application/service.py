@@ -8,13 +8,19 @@ from pathlib import Path
 from time import perf_counter
 from uuid import uuid4
 
+from sabg.batch_processing import (
+    BatchAnalysisRunner,
+    DiagnosticsMode,
+    ImageTaskOutcome,
+    collect_folder_tasks,
+)
 from sabg.export.exporter import ExportSession, ResultExporter
 from sabg.image_analysis import (
     ImageAnalysisPipeline,
     ImageAnalysisResult,
     ImageInput,
 )
-from sabg.image_sources import FolderImageSource, load_image_file
+from sabg.image_io import load_image_file
 from sabg.observability.context import logging_context
 from sabg.observability.events import log_event
 
@@ -26,13 +32,13 @@ class AnalysisService:
         self,
         *,
         image_pipeline: ImageAnalysisPipeline,
-        folder_source: FolderImageSource,
         result_exporter: ResultExporter,
+        batch_runner: BatchAnalysisRunner,
         diagnostic_enabled: bool = False,
     ) -> None:
         self._image_pipeline = image_pipeline
-        self._folder_source = folder_source
         self._result_exporter = result_exporter
+        self._batch_runner = batch_runner
         self._diagnostic_enabled = diagnostic_enabled
         self._logger = logging.getLogger(__name__)
 
@@ -103,13 +109,37 @@ class AnalysisService:
     ) -> Iterator[ImageAnalysisResult]:
         """Последовательно загружает и анализирует изображения папки."""
         folder = Path(folder_path)
+        tasks = collect_folder_tasks(
+            folder,
+            self._batch_runner.config,
+        )
         yield from self._iter_run(
-            self._folder_source.iter_images(folder),
+            (
+                load_image_file(
+                    task.image_path,
+                    image_id=task.task_id,
+                )
+                for task in tasks
+            ),
             include_diagnostic=include_diagnostic,
             export=export,
             output_directory=output_directory,
             source_type="folder",
             source_path=folder,
+        )
+
+    def iter_batch_folder(
+        self,
+        folder_path: str | Path,
+        *,
+        output_directory: str | Path,
+        diagnostics_mode: DiagnosticsMode | None = None,
+    ) -> Iterator[ImageTaskOutcome]:
+        """Последовательно анализирует дерево папок и пишет JSONL."""
+        yield from self._batch_runner.run_folder(
+            folder_path,
+            output_directory=output_directory,
+            diagnostics_mode=diagnostics_mode,
         )
 
     def iter_path(

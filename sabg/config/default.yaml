@@ -63,7 +63,7 @@ analysis:
     positive_pixel_threshold: 0.25
     normalization_epsilon: 1.0e-6
 
-image_loading:
+batch_processing:
   recursive: false
 
   allowed_extensions:
@@ -73,6 +73,12 @@ image_loading:
     - .tif
     - .tiff
     - .bmp
+
+  continue_on_error: true
+  skip_completed: true
+  diagnostics_mode: none
+  results_filename: results.jsonl
+  diagnostics_directory_name: diagnostics
 
 diagnostics:
   enabled: false

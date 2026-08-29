@@ -28,12 +28,12 @@ from sabg.postprocessing import (
     DetectionPostprocessor,
 )
 
+from .diagnostic.renderer import ImageDiagnosticRenderer
 from .models import (
     AnalyzedCell,
     ImageAnalysisResult,
     ImageInput,
 )
-from .diagnostic.renderer import ImageDiagnosticRenderer
 from .preprocessing import prepare_model_input
 
 

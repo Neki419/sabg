@@ -4,12 +4,12 @@ from pydantic import Field
 
 from sabg.analysis.config import CellColorAnalysisConfig
 from sabg.background.config import LocalBackgroundConfig
+from sabg.batch_processing.config import BatchProcessingConfig
 from sabg.export.config import ExportConfig
 from sabg.image_analysis.diagnostic.config import (
     DiagnosticsConfig,
     VisualizationConfig,
 )
-from sabg.image_sources.config import FolderImageSourceConfig
 from sabg.model.config import ModelConfig
 from sabg.observability.config import LoggingConfig
 from sabg.postprocessing.config import (
@@ -47,8 +47,8 @@ class AppConfig(ConfigModel):
         default_factory=CellColorAnalysisConfig
     )
 
-    image_loading: FolderImageSourceConfig = Field(
-        default_factory=FolderImageSourceConfig
+    batch_processing: BatchProcessingConfig = Field(
+        default_factory=BatchProcessingConfig
     )
     visualization: VisualizationConfig = Field(
         default_factory=VisualizationConfig

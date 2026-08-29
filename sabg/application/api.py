@@ -4,6 +4,7 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from threading import RLock
 
+from sabg.batch_processing import DiagnosticsMode, ImageTaskOutcome
 from sabg.config.app import AppConfig
 from sabg.image_analysis import ImageAnalysisResult, ImageInput
 
@@ -117,4 +118,17 @@ def iter_path(
         include_diagnostic=include_diagnostic,
         export=export,
         output_directory=output_directory,
+    )
+
+
+def iter_batch_folder(
+    folder_path: str | Path,
+    *,
+    output_directory: str | Path,
+    diagnostics_mode: DiagnosticsMode | None = None,
+) -> Iterator[ImageTaskOutcome]:
+    return get_service().iter_batch_folder(
+        folder_path,
+        output_directory=output_directory,
+        diagnostics_mode=diagnostics_mode,
     )

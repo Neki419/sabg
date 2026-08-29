@@ -30,7 +30,7 @@ def load_image_file(
         log_event(
             logger,
             logging.ERROR,
-            "image_source.file.loading_failed",
+            "image_io.file.loading_failed",
             image_path=image_path,
         )
         raise ImageLoadingError(
@@ -50,7 +50,7 @@ def load_image_file(
     log_event(
         logger,
         logging.DEBUG,
-        "image_source.file.loaded",
+        "image_io.file.loaded",
         image_path=image_path,
         image_id=image.image_id,
         width_px=image.width_px,
