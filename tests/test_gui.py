@@ -9,12 +9,11 @@ import time
 import unittest
 from unittest.mock import patch
 
-import cv2
 import pandas as pd
 
 from sabg import Analyzer, Config, load_config
 from sabg.gui.session import Engine, Session
-from tests import FakeModel, sample_image
+from tests import FakeModel, write_sample_image
 
 HAS_QT = find_spec("PySide6") is not None
 if HAS_QT:
@@ -35,7 +34,7 @@ class SampleFolder(unittest.TestCase):
         self.model = FakeModel()
         self.engine = Engine(lambda cfg: Analyzer(cfg, model=self.model))
         for name in ("a.tif", "b.tif"):
-            self.assertTrue(cv2.imwrite(str(self.root / name), sample_image()))
+            write_sample_image(self.root / name)
 
 
 class SessionTests(SampleFolder):
@@ -57,7 +56,7 @@ class SessionTests(SampleFolder):
         pd.testing.assert_frame_equal(before.to_dataframe(), loaded.to_dataframe())
         self.assertEqual(self.model.calls, 1)
         self.assertEqual(session.review.excluded, {("b.tif", 2)})
-        self.assertTrue(cv2.imwrite(str(self.root / "c.tif"), sample_image()))
+        write_sample_image(self.root / "c.tif")
         session.process(False, lambda: False)
         self.assertEqual(self.model.calls, 3)
         self.assertEqual(len(session.paths), 3)

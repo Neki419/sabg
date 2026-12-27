@@ -3,13 +3,12 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-import cv2
 import numpy as np
 from openpyxl import load_workbook
 import pandas as pd
 
 from sabg import Analyzer, Config, load_run
-from tests import FakeModel, sample_image
+from tests import FakeModel, sample_image, write_sample_image
 
 
 class BatchTests(unittest.TestCase):
@@ -28,7 +27,7 @@ class BatchTests(unittest.TestCase):
     def write_image(self, name):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
-        self.assertTrue(cv2.imwrite(str(path), sample_image()))
+        write_sample_image(path)
 
     def run_folder(self, **kwargs):
         return self.analyzer.analyze_folder(self.root, output=self.out, progress=False, **kwargs)

@@ -1,0 +1,59 @@
+model:
+  device: cpu
+  repository: Neki419/sabg
+  weights: maskrcnn_weights.pth
+  revision: 3650d87eec9ca234fc38dcb654965f777ee89fb2
+segmentation:
+  min_confidence: 0.7
+  mask_probability_threshold: 0.5
+  erosion_radius_px: 3
+  min_area_px: 200
+  remove_disconnected_masks: true
+  component_connectivity: 2
+  remove_border_touching_masks: false
+background:
+  inner_radius_px: 10
+  outer_radius_px: 40
+  cell_exclusion_buffer_px: 2
+  minimum_pixel_count: 200
+  minimum_coverage_ratio: 0.25
+metrics:
+  hue_min_deg: 100.0
+  hue_max_deg: 240.0
+  hue_transition_margin_deg: 25.0
+  saturation_minimum: 0.15
+  saturation_full_score: 0.4
+  value_minimum: 0.08
+  value_full_score: 0.5
+  positive_pixel_threshold: 0.05
+  normalization_epsilon: 1.0e-06
+visualization:
+  overlay_alpha: 0.35
+  contour_thickness_px: 2
+  font_scale: 0.65
+  font_thickness_px: 1
+  draw_cell_ids: true
+  draw_confidence: false
+  draw_relative_dominance: false
+  maximum_panel_side_px: 900
+  title_height_px: 40
+  board_gap_px: 8
+  dominance_max: 1.0
+output:
+  directory: results
+  recursive: true
+  group_depth: null
+  allowed_extensions:
+  - .png
+  - .jpg
+  - .jpeg
+  - .tif
+  - .tiff
+  - .bmp
+  continue_on_error: true
+  save_csv: true
+  save_excel: true
+  save_masks: true
+  save_overlay: false
+  diagnostics: none
+  image_format: png

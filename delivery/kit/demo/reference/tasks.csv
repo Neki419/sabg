@@ -1,0 +1,5 @@
+task_id,status,image_path,relative_path,group_id,sha256,duration_seconds,error
+high/field_01.tif,completed,../images/high/field_01.tif,high/field_01.tif,high,a02c8bd035b56d50e5255537a4847fbb6c9971e96bb84dd70a96cc0745b8cd49,0.0,
+high/field_02.tif,completed,../images/high/field_02.tif,high/field_02.tif,high,68d5b290cf6cfa590d422eafde4143e1814fe43d12bab6bdbdcffa38f4bba513,0.0,
+low/field_01.tif,completed,../images/low/field_01.tif,low/field_01.tif,low,d8464cd32776bef4be0ef66ab70e986d2f29de9db8c946bee3ed867d97748239,0.0,
+low/field_02.tif,completed,../images/low/field_02.tif,low/field_02.tif,low,d3254e365af27649cd7c9ea58359610f9501e5c0cd645c765cfc535b6b0d3dbd,0.0,

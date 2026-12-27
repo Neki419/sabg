@@ -3,12 +3,11 @@ from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
-import cv2
 from openpyxl import load_workbook
 import pandas as pd
 
 from sabg import Analyzer, Config, Review, load_run
-from tests import FakeModel, sample_image
+from tests import FakeModel, write_sample_image
 
 
 class ReviewTests(unittest.TestCase):
@@ -19,7 +18,7 @@ class ReviewTests(unittest.TestCase):
         self.root.mkdir()
         self.out = self.root.parent / "анализ"
         for name in ("a.png", "b.png"):
-            self.assertTrue(cv2.imwrite(str(self.root / name), sample_image()))
+            write_sample_image(self.root / name)
         self.model = FakeModel()
         self.config = Config()
         self.config.output.save_masks = True

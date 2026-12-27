@@ -1,0 +1,4 @@
+torch @ https://download.pytorch.org/whl/cpu/torch-2.7.0%2Bcpu-cp312-cp312-win_amd64.whl
+torchvision @ https://download.pytorch.org/whl/cpu/torchvision-0.22.0%2Bcpu-cp312-cp312-win_amd64.whl
+PySide6-Essentials==6.12.1
+jupyterlab==4.5.0

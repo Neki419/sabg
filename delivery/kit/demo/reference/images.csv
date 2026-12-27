@@ -1,0 +1,5 @@
+image_id,group_id,width_px,height_px,cell_count,measured_cell_count,mean_relative_dominance,rejected_count,rejected_by_reason
+high/field_01.tif,high,960,640,8,8,0.19627211223310598,0,{}
+high/field_02.tif,high,960,640,8,8,0.18974276179964478,0,{}
+low/field_01.tif,low,960,640,8,8,0.047896398455424,0,{}
+low/field_02.tif,low,960,640,8,8,0.03259609933337494,0,{}

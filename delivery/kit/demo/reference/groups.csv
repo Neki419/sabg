@@ -1,0 +1,3 @@
+group_id,image_count,measured_image_count,cell_count,measured_cell_count,mean_by_image,mean_by_cell
+high,2,2,16,16,0.19300743701637538,0.19300743701637538
+low,2,2,16,16,0.04024624889439947,0.04024624889439947

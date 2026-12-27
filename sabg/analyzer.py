@@ -24,7 +24,12 @@ def load_image(source: str | Path | np.ndarray) -> np.ndarray:
         return np.ascontiguousarray(source)
 
     path = Path(source).expanduser()
-    bgr = cv2.imread(str(path), cv2.IMREAD_COLOR)
+    try:
+        data = np.frombuffer(path.read_bytes(), dtype=np.uint8)
+    except OSError as error:
+        raise ValueError(f"Не удалось прочитать изображение {path}") from error
+    # Python открывает пути с Unicode на Windows. OpenCV получает только содержимое файла.
+    bgr = cv2.imdecode(data, cv2.IMREAD_COLOR) if data.size else None
     if bgr is None:
         raise ValueError(f"Не удалось прочитать изображение {path}")
     return cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)

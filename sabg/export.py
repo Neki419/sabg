@@ -55,8 +55,10 @@ def cell_record(image_id: str, cell: Cell) -> dict:
 
 def _write_image(path: Path, image: np.ndarray) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
-    if not cv2.imwrite(str(path), cv2.cvtColor(image, cv2.COLOR_RGB2BGR)):
+    ok, encoded = cv2.imencode(path.suffix, cv2.cvtColor(image, cv2.COLOR_RGB2BGR))
+    if not ok:
         raise OSError(f"Не удалось сохранить {path}")
+    path.write_bytes(encoded.tobytes())
 
 
 def save_artifacts(result: ImageResult, output: Path, relative: Path) -> list[str]:

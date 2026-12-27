@@ -1,0 +1,50 @@
+name: SABG Windows packages
+
+on:
+  push:
+    branches: [sabg-windows-build]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sabg-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: cpu
+            archive: CPU
+          - variant: cuda118
+            archive: CUDA11.8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: x64
+      - name: Build and verify
+        shell: pwsh
+        run: ./delivery/Build.ps1 -Variant ${{ matrix.variant }} -Output output/windows
+      - name: Store demo verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SABG-Windows-${{ matrix.archive }}-verification
+          path: output/windows/verify-${{ matrix.variant }}.json
+          if-no-files-found: ignore
+      - name: Store distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: SABG-Windows-x64-${{ matrix.archive }}
+          path: output/windows/SABG-Windows-x64-${{ matrix.archive }}.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30

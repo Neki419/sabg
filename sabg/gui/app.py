@@ -490,11 +490,11 @@ class Window(QMainWindow):
             event.accept()
 
 
-def main():
+def main(config: Config | None = None):
     app = QApplication(sys.argv)
     app.setApplicationName("SABG")
     app.setStyle("Fusion")
-    window = Window()
+    window = Window(config)
     window.show()
     if len(sys.argv) > 1 and Path(sys.argv[1]).is_dir():
         path = Path(sys.argv[1])

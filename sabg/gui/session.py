@@ -80,6 +80,8 @@ class Session:
     def open(cls, output: Path, engine: Engine):
         run = load_run(output.resolve())
         root = Path(run.metadata["source"])
+        if not root.is_absolute():
+            root = run.output / root
         if run.metadata["kind"] == "image":
             root = root.parent
         return cls(root, run.config, engine, run=run)
