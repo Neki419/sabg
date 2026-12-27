@@ -1,0 +1,43 @@
+name: SABG Windows complete ZIP
+
+on:
+  push:
+    branches: [sabg-windows-build]
+    paths:
+      - .github/workflows/sabg-windows-full-zip.yml
+      - delivery/merge_windows_kits.py
+  workflow_dispatch:
+    inputs:
+      source_run:
+        description: Run containing the verified CPU and CUDA Windows releases
+        required: true
+        default: '52122591468'
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  combine:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v8
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.source_run || '52122591468' }}
+          pattern: SABG-Windows-x64-*
+          path: verified
+      - name: Assemble and verify one ZIP
+        run: |
+          python3 delivery/merge_windows_kits.py \
+            verified/SABG-Windows-x64-CPU/SABG-Windows-x64-CPU.zip \
+            verified/SABG-Windows-x64-CUDA11.8/SABG-Windows-x64-CUDA11.8.zip \
+            output/SABG-Windows-x64-Complete.zip
+      - uses: actions/upload-artifact@v7
+        with:
+          path: output/SABG-Windows-x64-Complete.zip
+          archive: false
+          if-no-files-found: error
+          retention-days: 30

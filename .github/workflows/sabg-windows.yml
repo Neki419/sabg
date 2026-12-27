@@ -3,6 +3,16 @@ name: SABG Windows packages
 on:
   push:
     branches: [sabg-windows-build]
+    paths:
+      - sabg/**
+      - tests/**
+      - pyproject.toml
+      - delivery/Build.ps1
+      - delivery/Check-Notebooks.cmd
+      - delivery/assemble.py
+      - delivery/check_notebooks.py
+      - delivery/launcher.py
+      - delivery/kit/**
   workflow_dispatch:
 
 permissions:
