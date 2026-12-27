@@ -1,0 +1,74 @@
+{
+  "image_id": "reference",
+  "score": "13ce54fc24664178369b895541fb022fdc672ed0733bfa18a47fd2b74e084390",
+  "rows": [
+    {
+      "image_id": "reference",
+      "cell_id": 1,
+      "class_label": 1,
+      "confidence": 0.949999988079071,
+      "x_min": 15.0,
+      "y_min": 15.0,
+      "x_max": 55.0,
+      "y_max": 55.0,
+      "area_px": 1156,
+      "background_status": "available",
+      "background_pixel_count": 3710,
+      "background_candidate_pixel_count": 5127,
+      "background_coverage_ratio": 0.7236200507119173,
+      "analysis_status": "complete",
+      "absolute_excess": 0.002632226184216213,
+      "relative_dominance": 0.004447904829255756,
+      "cell_total_pixel_count": 1156,
+      "cell_positive_pixel_count": 598,
+      "cell_positive_area_fraction": 0.5173010380622838,
+      "cell_mean_positive_score": 0.7942050457324671,
+      "cell_dominance": 0.4108430945917088,
+      "background_total_pixel_count": 3710,
+      "background_positive_pixel_count": 1908,
+      "background_positive_area_fraction": 0.5142857142857142,
+      "background_mean_positive_score": 0.7937433552367913,
+      "background_dominance": 0.4082108684074926
+    },
+    {
+      "image_id": "reference",
+      "cell_id": 2,
+      "class_label": 1,
+      "confidence": 0.8999999761581421,
+      "x_min": 65.0,
+      "y_min": 40.0,
+      "x_max": 110.0,
+      "y_max": 90.0,
+      "area_px": 1716,
+      "background_status": "available",
+      "background_pixel_count": 5276,
+      "background_candidate_pixel_count": 6546,
+      "background_coverage_ratio": 0.8059883898564009,
+      "analysis_status": "complete",
+      "absolute_excess": 0.0,
+      "relative_dominance": 0.0,
+      "cell_total_pixel_count": 1716,
+      "cell_positive_pixel_count": 839,
+      "cell_positive_area_fraction": 0.48892773892773894,
+      "cell_mean_positive_score": 0.8180180053549672,
+      "cell_dominance": 0.39995169376038314,
+      "background_total_pixel_count": 5276,
+      "background_positive_pixel_count": 2704,
+      "background_positive_area_fraction": 0.5125094768764216,
+      "background_mean_positive_score": 0.7978313828146184,
+      "background_dominance": 0.4088961446419121
+    }
+  ],
+  "masks": [
+    [
+      "67a937f4bc5243b81d4a1bd30b25e2687a975e8650625a43b03edbcca7c8aebd",
+      "02d7a5fb7e775e2a0b21cf83099a4a27c7d738ab04f20e2fb621b05c620049fc",
+      "93a58af0fa887406d44c3477af89852a55701e694365eab617b8a35c4578c447"
+    ],
+    [
+      "f034b4ecaa9b7f1655e416b3181af45f05dfd6c19521ade75a1d9155eb77cb79",
+      "a498f85af663ef41414ab31e428d743b7a058c85551757d7bf599cfb629edc47",
+      "0334b4b6fea217a83c85a246b78fc69beebd2b2bbd6969866b753ba4f8a02c6d"
+    ]
+  ]
+}

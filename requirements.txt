@@ -1,11 +1,2 @@
-gradio
-torch
-torchvision
-opencv-python
-pandas
-pyyaml
-platformdirs
-huggingface_hub
-tqdm
-scipy
-numpy
+# Библиотека и зависимости старого run_app.py при запуске из репозитория
+-e .[legacy]

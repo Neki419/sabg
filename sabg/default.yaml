@@ -1,0 +1,32 @@
+# Пример частичного YAML. Без файла используются значения из config.py.
+# Config().save("settings.yaml") сохранит полный список параметров.
+model:
+  device: auto  # CUDA при наличии, иначе CPU
+
+segmentation:
+  min_confidence: 0.7
+  min_area_px: 200
+  erosion_radius_px: 3
+
+background:
+  inner_radius_px: 10
+  outer_radius_px: 40
+
+metrics:
+  saturation_full_score: 0.40
+  value_full_score: 0.50
+  positive_pixel_threshold: 0.05
+
+visualization:
+  draw_cell_ids: true
+  draw_relative_dominance: false
+
+output:
+  directory: results
+  recursive: false
+  group_depth: null  # Вся относительная папка. 1 оставит первый уровень.
+  save_csv: true
+  save_excel: true
+  save_masks: false
+  save_overlay: false
+  diagnostics: none  # none, board или full
