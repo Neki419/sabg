@@ -20,7 +20,7 @@ function Invoke-CheckedCommand {
     & $Executable @Arguments 2>&1 | Tee-Object -FilePath $BuildLog -Append | Out-Host
     if ($LASTEXITCODE -ne 0) {
         if ($env:GITHUB_ACTIONS -eq 'true') {
-            $Tail = (Get-Content -Tail 35 $BuildLog) -join "`n"
+            $Tail = (Get-Content -Tail 85 $BuildLog) -join "`n"
             $Tail = $Tail -replace 'https?://[^\s]+\?[^\s]+', '[URL]'
             $Tail = $Tail.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
             Write-Host "::error title=SABG $Variant command failed::$Tail"

@@ -15,7 +15,7 @@ class BatchTests(unittest.TestCase):
     def setUp(self):
         temporary = TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
-        self.root = Path(temporary.name) / "input"
+        self.root = Path(temporary.name).resolve() / "input"
         self.root.mkdir()
         self.out = self.root.parent / "output"
         self.model = FakeModel()

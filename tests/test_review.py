@@ -14,7 +14,7 @@ class ReviewTests(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name) / "снимки"
+        self.root = Path(directory.name).resolve() / "снимки"
         self.root.mkdir()
         self.out = self.root.parent / "анализ"
         for name in ("a.png", "b.png"):

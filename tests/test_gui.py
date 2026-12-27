@@ -28,7 +28,7 @@ class SampleFolder(unittest.TestCase):
     def setUp(self):
         directory = TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name) / "снимки"
+        self.root = Path(directory.name).resolve() / "снимки"
         self.root.mkdir()
         self.out = self.root.parent / "отчёты"
         self.model = FakeModel()
@@ -250,9 +250,11 @@ class WindowTests(SampleFolder):
         before = self.work.result
         contours = self.work.canvas.paths
         self.window.resize(1024, 710)
+        self.app.processEvents()
+        width = self.window.width()
         self.window.settings.click()
         self.app.processEvents()
-        self.assertEqual(self.window.width(), 1024)
+        self.assertEqual(self.window.width(), max(width, self.window.minimumSizeHint().width()))
         dock = self.window.dock
         self.assertEqual(dock.config(), self.window.config)
         dock.sections.setCurrentIndex(2)

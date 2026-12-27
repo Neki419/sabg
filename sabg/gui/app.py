@@ -357,9 +357,12 @@ class Window(QMainWindow):
             return
         self.dock.set_config(self.config)
         self.before_preview = self.work.result
-        # Сначала освободить место для панели, чтобы Qt не расширял окно на малых экранах.
+        size = self.size()
+        # Сначала освободить место для панели. Её ширина не зависит от длины путей в полях.
         self.settings_visibility(True)
         self.dock.show()
+        self.resizeDocks([self.dock], [360], Qt.Orientation.Horizontal)
+        self.resize(size)
 
     def settings_visibility(self, visible):
         if self.work.settings_open == visible:
