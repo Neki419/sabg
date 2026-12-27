@@ -1,5 +1,6 @@
 """Анализ одного изображения и папки с общей моделью."""
 
+from collections.abc import Callable
 from pathlib import Path
 
 import cv2
@@ -81,10 +82,12 @@ class Analyzer:
         output: str | Path | None = None,
         recursive: bool | None = None,
         resume: bool = False,
-        progress: bool = True,
+        progress: bool | Callable[[int, int, str], None] = True,
+        stop_requested: Callable[[], bool] | None = None,
     ) -> Run:
         """Новый запуск по умолчанию. Для продолжения указать output и resume=True."""
         self._check_model()
         return analyze_folder(
-            self, folder, output=output, recursive=recursive, resume=resume, progress=progress
+            self, folder, output=output, recursive=recursive, resume=resume, progress=progress,
+            stop_requested=stop_requested,
         )

@@ -13,12 +13,13 @@ from .metrics import (
     calculate_score_map,
 )
 from .model import Model
+from .review import Review
 from .segmentation import filter_predictions
 from .structures import Cell, CellMetrics, ImageResult, RegionMetrics
 
 __all__ = [
     "Analyzer", "Config", "Model", "Cell", "CellMetrics", "ImageResult", "RegionMetrics",
-    "Run", "load_run", "load_image", "load_config", "filter_predictions", "find_backgrounds",
+    "Run", "Review", "load_run", "load_image", "load_config", "filter_predictions", "find_backgrounds",
     "calculate_score_map", "calculate_region_metrics", "calculate_relative_dominance",
     "calculate_cell_metrics",
 ]

@@ -113,6 +113,14 @@ def prepare_output(
             raise ValueError("Изменились источник, модель или версия SABG. Начните новый запуск.")
         if original != config:
             raise ValueError("Изменились параметры анализа. Выберите новую папку результатов.")
+        # После прерывания последняя строка могла остаться недописанной.
+        journal = output / "results.jsonl"
+        if journal.stat().st_size:
+            with journal.open("rb") as file:
+                file.seek(-1, 2)
+                interrupted = file.read() != b"\n"
+            if interrupted:
+                _replace_records(output, read_records(output))
         return
 
     output.mkdir(parents=True, exist_ok=True)
@@ -154,6 +162,15 @@ def read_records(output: Path) -> dict[str, dict]:
                 record = json.loads(line)
                 records[record["task"]["task_id"]] = record
     return records
+
+
+def _replace_records(output: Path, records: dict) -> None:
+    """Оставить по одной целой строке на снимок, включая последнюю ошибку."""
+    temporary = output / "results.jsonl.tmp"
+    with temporary.open("w", encoding="utf-8") as file:
+        for record in records.values():
+            file.write(json.dumps(record, ensure_ascii=False) + "\n")
+    temporary.replace(output / "results.jsonl")
 
 
 def _group_summary(images: pd.DataFrame) -> pd.DataFrame:
@@ -249,35 +266,46 @@ def load_run(output: str | Path) -> Run:
 def write_reports(output: Path) -> Run:
     """Построить все таблицы из одного журнала, включая ранее выполненные задачи."""
     run = load_run(output)
+    with (output / "results.jsonl").open("rb") as file:
+        attempts = sum(1 for _ in file)
+    if attempts > len(run.tasks):
+        _replace_records(output, read_records(output))
     tables = {"Groups": run.groups, "Images": run.images, "Cells": run.cells, "Tasks": run.tasks}
     if run.config.output.save_csv:
         for name, frame in tables.items():
             frame.to_csv(output / f"{name.lower()}.csv", index=False)
 
     if run.config.output.save_excel:
-        settings = pd.json_normalize(run.config.model_dump(mode="json")).T.reset_index()
-        settings.columns = ["parameter", "value"]
-        sheets = {
-            "Summary": pd.DataFrame([run.summary]),
-            "Groups": run.groups,
-            "Images": run.images,
-            "Cells": run.cells,
-            "Settings": settings,
-            "Errors": run.errors,
-        }
-        with pd.ExcelWriter(output / "results.xlsx", engine="openpyxl") as writer:
-            for name, frame in sheets.items():
-                frame.to_excel(writer, sheet_name=name, index=False, freeze_panes=(1, 0))
-                sheet = writer.sheets[name]
-                sheet.auto_filter.ref = sheet.dimensions
-                for column in sheet.columns:
-                    # Имена файлов и сообщения об ошибках являются текстом, даже начиная с "=".
-                    for cell in column:
-                        if cell.data_type == "f":
-                            cell.data_type = "s"
-                    width = max(len(str(cell.value)) for cell in column)
-                    sheet.column_dimensions[column[0].column_letter].width = min(60, width + 3)
+        write_workbook(output / "results.xlsx", report_sheets(run))
     return run
+
+
+def report_sheets(run: Run) -> dict[str, pd.DataFrame]:
+    settings = pd.json_normalize(run.config.model_dump(mode="json")).T.reset_index()
+    settings.columns = ["parameter", "value"]
+    return {
+        "Summary": pd.DataFrame([run.summary]),
+        "Groups": run.groups,
+        "Images": run.images,
+        "Cells": run.cells,
+        "Settings": settings,
+        "Errors": run.errors,
+    }
+
+
+def write_workbook(path: Path, sheets: dict[str, pd.DataFrame]) -> None:
+    with pd.ExcelWriter(path, engine="openpyxl") as writer:
+        for name, frame in sheets.items():
+            frame.to_excel(writer, sheet_name=name, index=False, freeze_panes=(1, 0))
+            sheet = writer.sheets[name]
+            sheet.auto_filter.ref = sheet.dimensions
+            for column in sheet.columns:
+                # Имена файлов и сообщения об ошибках являются текстом, даже начиная с "=".
+                for cell in column:
+                    if cell.data_type == "f":
+                        cell.data_type = "s"
+                width = max(len(str(cell.value)) for cell in column)
+                sheet.column_dimensions[column[0].column_letter].width = min(60, width + 3)
 
 
 def save_image_result(result: ImageResult, output: Path) -> Run:

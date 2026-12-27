@@ -2,7 +2,6 @@
 
 from datetime import datetime
 from hashlib import file_digest
-import json
 import logging
 import os
 from pathlib import Path
@@ -14,7 +13,8 @@ from .config import OutputConfig
 from .export import Run, append_record, prepare_output, read_records, write_reports
 
 
-def _find_images(root: Path, settings: OutputConfig) -> list[Path]:
+def find_images(root: Path, settings: OutputConfig) -> list[Path]:
+    """Один и тот же список файлов для предпросмотра и обработки серии."""
     if not root.is_dir():
         raise NotADirectoryError(root)
     extensions = {suffix.lower() for suffix in settings.allowed_extensions}
@@ -31,7 +31,7 @@ def _find_images(root: Path, settings: OutputConfig) -> list[Path]:
     return sorted(paths)
 
 
-def _sha256(path: Path) -> str:
+def file_sha256(path: Path) -> str:
     with path.open("rb") as file:
         return file_digest(file, "sha256").hexdigest()
 
@@ -44,31 +44,29 @@ def _resume(output: Path, root: Path, paths: list[Path]) -> set[str]:
     for name, record in previous.items():
         if record["status"] != "completed":
             continue
-        if name not in names or _sha256(root / name) != record["task"]["sha256"]:
+        if name not in names or file_sha256(root / name) != record["task"]["sha256"]:
             raise ValueError(f"Изменился исходный файл {name}. Начните новый запуск.")
         if all((output / path).is_file() for path in record["diagnostics"]):
             completed.add(name)
 
-    # Одно успешное измерение на файл. Удаляем оборванный хвост через атомарную замену.
-    temporary = output / "results.jsonl.tmp"
-    with temporary.open("w", encoding="utf-8") as file:
-        for name, record in previous.items():
-            if name in completed:
-                file.write(json.dumps(record, ensure_ascii=False) + "\n")
-    temporary.replace(output / "results.jsonl")
     return completed
+
+
+def image_task(path: Path, root: Path, settings: OutputConfig) -> dict:
+    relative = path.relative_to(root)
+    name = relative.as_posix()
+    group = Path(*relative.parent.parts[:settings.group_depth]).as_posix()
+    return {
+        "task_id": name, "image_path": str(path), "relative_path": name, "group_id": group,
+    }
 
 
 def _analyze_one(analyzer, path: Path, root: Path, output: Path, settings: OutputConfig, logger):
     started = perf_counter()
-    relative = path.relative_to(root)
-    name = relative.as_posix()
-    group = Path(*relative.parent.parts[:settings.group_depth]).as_posix()
-    task = {
-        "task_id": name, "image_path": str(path), "relative_path": name, "group_id": group,
-    }
+    task = image_task(path, root, settings)
+    name = task["task_id"]
     try:
-        task["sha256"] = _sha256(path)
+        task["sha256"] = file_sha256(path)
         result = analyzer.analyze_image(path, image_id=name)
     except Exception as error:
         logger.exception("Ошибка анализа %s", name)
@@ -83,14 +81,15 @@ def _analyze_one(analyzer, path: Path, root: Path, output: Path, settings: Outpu
 
 
 def analyze_folder(
-    analyzer, folder, *, output=None, recursive=None, resume=False, progress=True
+    analyzer, folder, *, output=None, recursive=None, resume=False, progress=True,
+    stop_requested=None,
 ) -> Run:
     root = Path(folder).expanduser().resolve()
     config = analyzer.config.model_copy(deep=True)
     settings = config.output
     if recursive is not None:
         settings.recursive = recursive
-    paths = _find_images(root, settings)
+    paths = find_images(root, settings)
 
     if output is None:
         if resume:
@@ -109,9 +108,19 @@ def analyze_folder(
     logger.addHandler(handler)
     try:
         logger.info("Найдено %d снимков, ранее обработано %d", len(paths), len(done))
-        for path in tqdm(paths, unit="снимок", disable=not progress):
+        iterator = tqdm(paths, unit="снимок", disable=progress is not True)
+        processed = 0
+        for index, path in enumerate(iterator):
+            if stop_requested and stop_requested():
+                logger.info("Остановлено пользователем между снимками")
+                break
+            if callable(progress):
+                progress(index, len(paths), path.relative_to(root).as_posix())
             if path.relative_to(root).as_posix() not in done:
                 _analyze_one(analyzer, path, root, output, settings, logger)
+            processed = index + 1
+        if callable(progress):
+            progress(processed, len(paths), "Сохранение таблиц")
         run = write_reports(output)
         logger.info("Завершено %s", run.summary)
         return run
