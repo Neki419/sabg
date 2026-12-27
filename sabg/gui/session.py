@@ -116,6 +116,7 @@ class Session:
 
     def read(self, path: Path):
         """Вернуть исходник и результат, если снимок уже был обработан."""
+        path = path.parent.resolve() / path.name
         name = self.name(path)
         if name not in self.done:
             return load_image(path), None
@@ -139,6 +140,7 @@ class Session:
 
     def check_image(self, path: Path, previous: ImageResult | None = None) -> ImageResult:
         """Сохранить проверенный снимок как часть серии. Не считать его второй раз."""
+        path = path.parent.resolve() / path.name
         name = self.name(path)
         if name in self.done:
             return self.read(path)[1]

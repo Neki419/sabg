@@ -48,11 +48,12 @@ class SessionTests(SampleFolder):
     def test_check_then_open_then_process_without_repeated_inference(self):
         session = Session(self.root, self.config, self.engine)
         path = self.root / "b.tif"
-        before = session.check_image(path)
+        alternate_path = self.root / ".." / self.root.name / path.name
+        before = session.check_image(alternate_path)
         session.review.toggle("b.tif", 2)
         session = Session.open(session.output, self.engine)
         self.assertEqual(len(session.paths), 2)
-        loaded = session.check_image(path)
+        loaded = session.check_image(alternate_path)
         pd.testing.assert_frame_equal(before.to_dataframe(), loaded.to_dataframe())
         self.assertEqual(self.model.calls, 1)
         self.assertEqual(session.review.excluded, {("b.tif", 2)})
