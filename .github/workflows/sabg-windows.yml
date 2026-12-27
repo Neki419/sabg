@@ -32,7 +32,14 @@ jobs:
           architecture: x64
       - name: Build and verify
         shell: pwsh
-        run: ./delivery/Build.ps1 -Variant ${{ matrix.variant }} -Output output/windows
+        run: |
+          try {
+            ./delivery/Build.ps1 -Variant ${{ matrix.variant }} -Output output/windows
+          } catch {
+            $Message = $_.Exception.Message.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Host "::error title=SABG Windows build::$Message"
+            throw
+          }
       - name: Store demo verification report
         if: always()
         uses: actions/upload-artifact@v4

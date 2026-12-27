@@ -13,11 +13,18 @@ $Packages = Join-Path $Work 'wheels'
 $Bundle = Join-Path $Dist 'SABG'
 $Dependencies = if ($Variant -eq 'cpu') { 'cpu' } else { 'cu118' }
 $ArchiveVariant = if ($Variant -eq 'cpu') { 'CPU' } else { 'CUDA11.8' }
+$BuildLog = Join-Path $Output ("build-" + $Variant + ".log")
 
 function Invoke-CheckedCommand {
     param([string] $Executable, [string[]] $Arguments)
-    & $Executable @Arguments
+    & $Executable @Arguments 2>&1 | Tee-Object -FilePath $BuildLog -Append | Out-Host
     if ($LASTEXITCODE -ne 0) {
+        if ($env:GITHUB_ACTIONS -eq 'true') {
+            $Tail = (Get-Content -Tail 35 $BuildLog) -join "`n"
+            $Tail = $Tail -replace 'https?://[^\s]+\?[^\s]+', '[URL]'
+            $Tail = $Tail.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Host "::error title=SABG $Variant command failed::$Tail"
+        }
         throw "$Executable exited with code $LASTEXITCODE"
     }
 }
@@ -25,8 +32,8 @@ function Invoke-CheckedCommand {
 if (Test-Path $Work) {
     throw "Choose a fresh output directory. This build directory exists: $Work"
 }
-Invoke-CheckedCommand 'python' @('-c', "import struct,sys; assert sys.platform=='win32' and sys.version_info[:2]==(3,12) and struct.calcsize('P')==8, 'Use Windows x64 Python 3.12'")
 New-Item -ItemType Directory -Force $Work, $Packages | Out-Null
+Invoke-CheckedCommand 'python' @('-c', "import struct,sys; assert sys.platform=='win32' and sys.version_info[:2]==(3,12) and struct.calcsize('P')==8, 'Use Windows x64 Python 3.12'")
 Invoke-CheckedCommand 'python' @('-m', 'venv', $Venv)
 $Python = Join-Path $Venv 'Scripts\python.exe'
 $env:PYTHONUTF8 = '1'
