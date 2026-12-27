@@ -1,29 +1,57 @@
-name: Read SABG Windows verification
+name: SABG Windows packages
 
 on:
   push:
     branches: [sabg-windows-build]
+  workflow_dispatch:
 
 permissions:
-  actions: read
+  contents: read
+
+concurrency:
+  group: sabg-windows-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
-  report:
-    runs-on: ubuntu-latest
+  package:
+    runs-on: windows-2022
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: cpu
+            archive: CPU
+          - variant: cuda118
+            archive: CUDA11.8
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          github-token: ${{ github.token }}
-          run-id: 52120700400
-          pattern: SABG-Windows-*-verification
-          path: diagnostics
-      - name: Show demo check errors
-        shell: python
+          python-version: '3.12'
+          architecture: x64
+      - name: Build and verify
+        shell: pwsh
         run: |
-          import json
-          from pathlib import Path
-          for file in sorted(Path("diagnostics").glob("*/*.json")):
-              check = json.loads(file.read_text(encoding="utf-8"))
-              text = str(check.get("error")) + "\n" + str(check.get("traceback"))
-              escaped = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
-              print(f"::notice title={file.name}::{escaped}")
+          try {
+            ./delivery/Build.ps1 -Variant ${{ matrix.variant }} -Output output/windows
+          } catch {
+            $Message = $_.Exception.Message.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+            Write-Host "::error title=SABG Windows build::$Message"
+            throw
+          }
+      - name: Store demo verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: SABG-Windows-${{ matrix.archive }}-verification
+          path: output/windows/verify-${{ matrix.variant }}.json
+          if-no-files-found: ignore
+      - name: Store distribution
+        uses: actions/upload-artifact@v4
+        with:
+          name: SABG-Windows-x64-${{ matrix.archive }}
+          path: output/windows/SABG-Windows-x64-${{ matrix.archive }}.zip
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 30

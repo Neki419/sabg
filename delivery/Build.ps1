@@ -50,7 +50,7 @@ Invoke-CheckedCommand $Python @(
 )
 Invoke-CheckedCommand $Python @(
     '-m', 'pip', 'install', '--no-cache-dir', '.[gui]', 'PySide6-Essentials==6.12.1',
-    'pyinstaller==6.19.0', 'pyinstaller-hooks-contrib==2026.3'
+    'pyinstaller==6.22.3', 'pyinstaller-hooks-contrib==2026.11'
 )
 Invoke-CheckedCommand $Python @('-m', 'pip', 'check')
 Invoke-CheckedCommand $Python @('-m', 'unittest', 'discover', '-v')
