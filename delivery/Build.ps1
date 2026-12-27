@@ -83,6 +83,12 @@ if (Test-Path $Report) {
     throw "The executable exited without writing its verification report (code $($Check.ExitCode))."
 }
 if ($Check.ExitCode -ne 0) {
+    if ($env:GITHUB_ACTIONS -eq 'true') {
+        $Failure = Get-Content -Raw -Encoding utf8 $Report | ConvertFrom-Json
+        $Details = "$($Failure.error)`n$($Failure.traceback)"
+        $Details = $Details.Replace('%','%25').Replace("`r",'%0D').Replace("`n",'%0A')
+        Write-Host "::error title=SABG demo check::$Details"
+    }
     throw "The executable failed the demo check (code $($Check.ExitCode))."
 }
 if ($Variant -eq 'cpu') {
